@@ -1,0 +1,16 @@
+# Dados reais e SQL gerado: nunca vão para o repositório
+data/mensagens*.csv
+!data/mensagens.exemplo.csv
+saida_sql/
+*.gerado.sql
+# segredos
+.env
+.env.*
+# ambiente
+__pycache__/
+node_modules/
+.DS_Store
+
+# SQL de administração fica fora do repositório público
+sql/
+tests/sql/

@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Avaliação de rótulos</title>
+<style>
+  :root {
+    --fundo: #f6f7f9; --cartao: #ffffff; --texto: #1a1d23; --suave: #4a5161;
+    --borda: #c9ced8; --primaria: #1d4ed8; --primaria-escura: #1e3a8a;
+    --foco: #b45309; --erro: #b91c1c; --erro-fundo: #fef2f2; --ok: #166534;
+    --aviso-fundo: #fffbeb; --aviso-borda: #d97706;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--fundo); color: var(--texto);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+             overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  a { color: var(--primaria); }
+  :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+  .pular { position: absolute; left: -999px; top: 0; background: #fff; padding: 8px; z-index: 30; }
+  .pular:focus { left: 8px; }
+
+  .topo { position: sticky; top: 0; z-index: 10; background: var(--cartao);
+          border-bottom: 1px solid var(--borda); }
+  .topo-interno { max-width: 860px; margin: 0 auto; padding: 8px 12px;
+                  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+  .topo strong { font-weight: 650; }
+  .topo .acoes { margin-left: auto; display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+  .barra { flex-basis: 100%; height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+  .barra > span { display: block; height: 100%; width: 0; background: var(--primaria); transition: width .2s; }
+  #status-salvar { font-size: .875rem; color: var(--suave); }
+  #status-salvar.erro { color: var(--erro); font-weight: 600; }
+  #status-salvar.ok { color: var(--ok); }
+
+  main { max-width: 860px; margin: 0 auto; padding: 12px 12px 48px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px;
+            padding: 16px; margin: 12px 0; }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  h3 { font-size: 1rem; margin: 12px 0 4px; }
+  .texto-longo { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  button, .botao { font: inherit; border-radius: 8px; border: 1px solid var(--primaria);
+                   background: var(--primaria); color: #fff; padding: 10px 16px; min-height: 44px;
+                   cursor: pointer; }
+  button:hover { background: var(--primaria-escura); }
+  button.secundario { background: #fff; color: var(--primaria); }
+  button.secundario:hover { background: #eef2ff; }
+  button.link { background: none; border: 0; color: var(--primaria); padding: 4px; min-height: 0;
+                text-decoration: underline; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  #area-erro { max-width: 860px; margin: 8px auto 0; padding: 0 12px; }
+  #area-erro .caixa { background: var(--erro-fundo); border: 1px solid var(--erro); border-radius: 8px;
+                      padding: 8px 12px; font-size: .9rem; }
+  #area-erro summary { cursor: pointer; color: var(--erro); font-weight: 600; }
+  #area-erro pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--borda);
+                   padding: 8px; font-size: .8rem; user-select: all; max-height: 240px; overflow: auto; }
+
+  .tcle { overflow-wrap: anywhere; }
+  .aviso-provisorio { background: var(--aviso-fundo); border-left: 4px solid var(--aviso-borda); padding: 8px; }
+
+  .nomes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .nomes button { width: 100%; }
+
+  .cabecalho-rotulo .descricao { font-size: 1.05rem; }
+  .criterios { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 8px; }
+  @media (min-width: 640px) { .criterios { grid-template-columns: 1fr 1fr; } }
+  .criterios > div { border-left: 4px solid var(--borda); padding-left: 10px; }
+  .criterios .inc { border-color: #15803d; }
+  .criterios .exc { border-color: var(--erro); }
+
+  .pergunta-mensagem { font-weight: 600; background: #eef2ff; border-radius: 8px; padding: 8px 12px; }
+  .lista-itens { list-style: none; margin: 0; padding: 0; }
+  .likert-item { border: 1px solid var(--borda); border-radius: 10px; padding: 12px; margin: 10px 0;
+                 background: #fff; min-width: 0; }
+  .likert-item.respondido { border-color: #93c5fd; background: #f8fbff; }
+  .likert-item.falhou { border-color: var(--erro); }
+  .likert-item:focus-within { box-shadow: 0 0 0 3px #fde68a; }
+  .likert-item .enunciado { margin: 0 0 8px; font-weight: 600; }
+  .likert-item .mensagem { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere;
+                           font-size: 1.05rem; padding: 8px 10px; background: var(--fundo); border-radius: 6px; }
+  .likert-item .num-msg { font-size: .8rem; color: var(--suave); margin: 0 0 4px; }
+  .escala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .escala label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+                  gap: 2px; border: 1px solid var(--borda); border-radius: 8px; padding: 6px 2px; min-height: 48px;
+                  cursor: pointer; text-align: center; background: #fff; }
+  .escala label:hover { border-color: var(--primaria); }
+  .escala input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .escala .n { font-weight: 700; font-size: 1.1rem; line-height: 1.2; }
+  .escala .t { font-size: .72rem; line-height: 1.15; color: var(--suave); overflow-wrap: anywhere; hyphens: auto; }
+  .escala label.marcado { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  .escala label.marcado .t { color: #fff; }
+  .escala label.com-foco { outline: 3px solid var(--foco); outline-offset: 1px; }
+  .estado-item { font-size: .85rem; color: var(--erro); margin-top: 6px; overflow-wrap: anywhere; }
+
+  .paginacao-msg { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .nav-rotulo { display: flex; justify-content: space-between; gap: 8px; margin: 16px 0; }
+  .nav-rotulo button { flex: 1 1 0; max-width: 220px; }
+  .dica { font-size: .875rem; color: var(--suave); }
+
+  dialog { border: 1px solid var(--borda); border-radius: 10px; padding: 20px; max-width: min(92vw, 420px); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog .botoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 16px; }
+
+  .pendencias li { margin: 6px 0; }
+  .versao { max-width: 860px; margin: -36px auto 0; padding: 0 12px 8px; text-align: right;
+            font-size: .7rem; color: #5b6170; }
+  @media (max-width: 480px) {
+    .escala { gap: 3px; }
+    .escala label { padding: 6px 0; }
+    .escala .t { font-size: .6rem; hyphens: manual; overflow-wrap: normal; word-break: normal; letter-spacing: -.01em; }
+    .likert-item { padding: 10px 8px; }
+    .cartao { padding: 14px 12px; }
+    .topo .acoes { margin-left: 0; font-size: .9rem; }
+  }
+</style>
+</head>
+<body>
+<a class="pular" href="#principal">Pular para o conteúdo</a>
+
+<header class="topo" id="topo" hidden>
+  <div class="topo-interno">
+    <span id="prog-rotulo"></span>
+    <span id="prog-geral"></span>
+    <span id="status-salvar" role="status" aria-live="polite"></span>
+    <span class="acoes">
+      <span id="nome-atual" class="dica"></span>
+      <button type="button" class="link" id="link-tcle">Ver TCLE com instruções</button>
+      <button type="button" class="link" id="btn-trocar">Trocar de pessoa</button>
+    </span>
+    <div class="barra" aria-hidden="true"><span id="barra-progresso"></span></div>
+  </div>
+</header>
+
+<div id="area-erro" hidden>
+  <div class="caixa" role="alert">
+    <div id="erro-resumo"></div>
+    <details>
+      <summary>Detalhes técnicos (para enviar à equipe)</summary>
+      <pre id="erro-detalhe" tabindex="0"></pre>
+      <button type="button" class="secundario" id="btn-copiar-erro">Copiar detalhes</button>
+      <button type="button" class="link" id="btn-fechar-erro">Ocultar aviso</button>
+    </details>
+  </div>
+</div>
+
+<main id="principal" tabindex="-1">
+  <section id="tela-carregando" class="cartao"><p>Carregando…</p></section>
+
+  <section id="tela-tcle" class="cartao" hidden>
+    <div id="tcle-conteudo" class="tcle"><p>Carregando o termo…</p></div>
+    <p>
+      <button type="button" id="btn-concordo" disabled>Concordo com o TCLE e desejo prosseguir</button>
+      <button type="button" id="btn-voltar-anotacao" hidden>Voltar à anotação</button>
+    </p>
+  </section>
+
+  <section id="tela-nomes" class="cartao" hidden aria-labelledby="titulo-nomes">
+    <h1 id="titulo-nomes" tabindex="-1">Quem é você?</h1>
+    <p class="dica">Escolha o seu nome para começar ou continuar de onde parou.</p>
+    <p id="nomes-aviso" class="estado-item" role="alert"></p>
+    <div id="lista-nomes" class="nomes"></div>
+  </section>
+
+  <section id="tela-rotulo" hidden>
+    <article class="cartao cabecalho-rotulo" aria-labelledby="r-nome">
+      <p class="dica" id="r-posicao"></p>
+      <h1 id="r-nome" tabindex="-1"></h1>
+      <p id="r-descricao" class="descricao texto-longo"></p>
+      <div class="criterios">
+        <div class="inc"><h2>Critérios de inclusão</h2><p id="r-inclusao" class="texto-longo"></p></div>
+        <div class="exc"><h2>Critérios de exclusão</h2><p id="r-exclusao" class="texto-longo"></p></div>
+      </div>
+    </article>
+
+    <section class="cartao" id="secao-perguntas" aria-labelledby="titulo-perguntas">
+      <h2 id="titulo-perguntas">Avaliação do rótulo</h2>
+      <div id="perguntas"></div>
+    </section>
+
+    <section class="cartao" aria-labelledby="titulo-mensagens">
+      <h2 id="titulo-mensagens">Avaliação das mensagens</h2>
+      <p class="pergunta-mensagem" id="pergunta-mensagem"></p>
+      <p class="dica">Dica: use Tab para ir de um item ao outro e as teclas 1 a 5 para responder.</p>
+      <div class="paginacao-msg" id="pag-topo"></div>
+      <ol class="lista-itens" id="mensagens"></ol>
+      <div class="paginacao-msg" id="pag-base"></div>
+    </section>
+
+    <nav class="nav-rotulo" aria-label="Navegação entre rótulos">
+      <button type="button" class="secundario" id="btn-anterior">Anterior</button>
+      <button type="button" id="btn-proximo">Próximo</button>
+    </nav>
+  </section>
+
+  <section id="tela-final" class="cartao" hidden aria-labelledby="titulo-final">
+    <h1 id="titulo-final" tabindex="-1">Obrigado pela sua participação!</h1>
+    <p id="final-resumo"></p>
+    <p id="final-fila" class="estado-item"></p>
+    <div id="final-pendencias"></div>
+    <p><button type="button" class="secundario" id="btn-final-voltar">Voltar ao último rótulo</button></p>
+  </section>
+</main>
+
+<dialog id="dlg-faltam" aria-labelledby="dlg-faltam-texto">
+  <p id="dlg-faltam-texto"></p>
+  <div class="botoes">
+    <button type="button" class="secundario" id="dlg-ficar">Ficar e responder</button>
+    <button type="button" id="dlg-avancar">Avançar mesmo assim</button>
+  </div>
+</dialog>
+
+<div class="versao" id="versao" aria-label="Versão do site"></div>
+
+<script>
+'use strict';
+// ====================================================================
+// Configuração (a chave anon é pública por natureza; nunca coloque aqui
+// a service role key nem a senha do banco)
+// ====================================================================
+const SUPABASE_URL = 'https://SEU-PROJETO.supabase.co';
+const SUPABASE_ANON_KEY = 'SUA-CHAVE-ANON';
+const VERSAO = 'v2026-12-05-1';
+
+const MENSAGENS_POR_PAGINA = 30;   // acima disso, pagina as mensagens dentro do rótulo
+const TAMANHO_LOTE = 100;          // respostas por chamada de salvar
+const TEMPO_LIMITE_MS = 20000;
+
+// Textos padrão usados só se o banco não mandar (o lugar de editar é a
+// tabela public.configuracao).
+const PADRAO = {
+  pergunta_mensagem: 'O rótulo acima classifica corretamente a mensagem apresentada.',
+  escala_mensagem_min: 'Discordo totalmente',
+  escala_mensagem_max: 'Concordo totalmente',
+};
+const ESCALA_MEIO = { 2: 'Discordo parcialmente', 3: 'Nem concordo nem discordo', 4: 'Concordo parcialmente' };
+
+const LS = {
+  tcle: 'anotacao:tcle',
+  anotador: 'anotacao:anotador',
+  fila: id => 'anotacao:fila:' + id,
+  falhas: id => 'anotacao:falhas:' + id,
+};
+
+// ====================================================================
+// Utilidades de DOM (todo conteúdo do banco entra como texto puro)
+// ====================================================================
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...filhos) {
+  const n = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k in n && typeof v !== 'string') n[k] = v;
+    else n.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const f of filhos.flat()) {
+    if (f === null || f === undefined || f === false) continue;
+    n.append(f instanceof Node ? f : document.createTextNode(String(f)));
+  }
+  return n;
+}
+function texto(id, valor) { $(id).textContent = valor == null ? '' : String(valor); }
+function lsLer(chave, padrao) {
+  try { const v = localStorage.getItem(chave); return v == null ? padrao : JSON.parse(v); }
+  catch { return padrao; }
+}
+function lsGravar(chave, valor) {
+  try { localStorage.setItem(chave, JSON.stringify(valor)); return true; }
+  catch { return false; }
+}
+function plural(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+
+// ====================================================================
+// Comunicação com o Supabase (só RPC)
+// ====================================================================
+async function rpc(funcao, corpo) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TEMPO_LIMITE_MS);
+  let resp;
+  try {
+    resp = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/rpc/' + funcao, {
+      method: 'POST',
+      headers: {
+        'apikey': SUPABASE_ANON_KEY,
+        'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+        'Content-Type': 'application/json',
+        'Accept': 'application/json',
+      },
+      body: JSON.stringify(corpo || {}),
+      signal: ctrl.signal,
+      cache: 'no-store',
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    const tempo = e && e.name === 'AbortError';
+    return { ok: false, offline: true, funcao,
+             mensagem: tempo ? 'Tempo esgotado esperando o servidor.'
+                             : (navigator.onLine === false ? 'O aparelho está sem internet.'
+                                                            : 'Não foi possível falar com o servidor (sem conexão).'),
+             tecnico: String(e && e.message || e) };
+  }
+  clearTimeout(timer);
+  const bruto = await resp.text().catch(() => '');
+  let dados = null;
+  try { dados = bruto ? JSON.parse(bruto) : null; } catch { dados = null; }
+  if (!resp.ok) {
+    const msg = (dados && (dados.message || dados.error_description || dados.error)) || bruto || resp.statusText;
+    return { ok: false, offline: false, funcao, status: resp.status, mensagem: String(msg),
+             codigo: dados && dados.code, detalhes: dados && dados.details, dica: dados && dados.hint, bruto };
+  }
+  return { ok: true, dados };
+}
+
+function descreverErro(r) {
+  if (r.offline) return r.mensagem;
+  return 'Erro do servidor (HTTP ' + r.status + '): ' + r.mensagem;
+}
+function mostrarErro(r, contexto) {
+  const linhas = [
+    'quando: ' + new Date().toISOString(),
+    'versão: ' + VERSAO,
+    'função: ' + (r.funcao || '?'),
+    contexto ? 'contexto: ' + contexto : null,
+    r.offline ? 'tipo: sem conexão / requisição não chegou ao servidor' : 'HTTP: ' + r.status,
+    r.codigo ? 'código: ' + r.codigo : null,
+    'mensagem: ' + r.mensagem,
+    r.detalhes ? 'detalhes: ' + r.detalhes : null,
+    r.dica ? 'dica: ' + r.dica : null,
+    r.tecnico ? 'técnico: ' + r.tecnico : null,
+    (!r.offline && r.bruto && !r.codigo) ? 'resposta: ' + r.bruto.slice(0, 2000) : null,
+  ].filter(Boolean);
+  texto('erro-resumo', descreverErro(r) + (contexto ? ' — ' + contexto : ''));
+  texto('erro-detalhe', linhas.join('\n'));
+  $('area-erro').hidden = false;
+}
+function esconderErro() { $('area-erro').hidden = true; }
+
+// ====================================================================
+// Estado
+// ====================================================================
+const estado = {
+  anotador: null,           // {id, nome}
+  rotulos: [],
+  config: { ...PADRAO },
+  respostas: new Map(),     // chave -> 1..5
+  falhas: new Map(),        // chave -> mensagem de erro
+  indice: 0,                // rótulo atual
+  subpagina: new Map(),     // rotulo_id -> página de mensagens
+  telaAntesTcle: null,
+};
+const chaveMsg = item => 'm:' + item;
+const chavePerg = (rotuloId, perguntaId) => 'r:' + rotuloId + ':' + perguntaId;
+
+function chavesDoRotulo(r) {
+  return [...r.perguntas.map(p => chavePerg(r.id, p.id)), ...r.itens.map(i => chaveMsg(i.item))];
+}
+function faltamNoRotulo(r) { return chavesDoRotulo(r).filter(k => !estado.respostas.has(k)).length; }
+function totais() {
+  let total = 0, feitas = 0;
+  for (const r of estado.rotulos) {
+    const ks = chavesDoRotulo(r);
+    total += ks.length;
+    feitas += ks.filter(k => estado.respostas.has(k)).length;
+  }
+  return { total, feitas };
+}
+
+// ====================================================================
+// Fila de envio (localStorage, por anotador)
+// ====================================================================
+let enviando = false, enviarDeNovo = false, timerEnvio = null, timerRetentativa = null, espera = 2000;
+let ultimoProblema = null; // 'offline' | 'servidor' | null
+
+function lerFila() { return estado.anotador ? lsLer(LS.fila(estado.anotador.id), {}) : {}; }
+function gravarFila(f) { if (estado.anotador) lsGravar(LS.fila(estado.anotador.id), f); }
+
+function registrarResposta(chave, valor) {
+  estado.respostas.set(chave, valor);
+  estado.falhas.delete(chave);
+  const fila = lerFila();
+  fila[chave] = { v: valor, t: Date.now() + Math.random() };
+  gravarFila(fila);
+  atualizarItem(chave);
+  atualizarTopo();
+  clearTimeout(timerEnvio);
+  timerEnvio = setTimeout(enviarFila, 400);
+}
+
+function montarCorpo(entradas) {
+  const p_mensagens = [], p_rotulos = [];
+  for (const [chave, e] of entradas) {
+    const partes = chave.split(':');
+    if (partes[0] === 'm') p_mensagens.push({ item: Number(partes[1]), resposta: e.v });
+    else p_rotulos.push({ rotulo_id: Number(partes[1]), pergunta_id: Number(partes[2]), resposta: e.v });
+  }
+  return { p_anotador: estado.anotador.id, p_mensagens, p_rotulos };
+}
+
+function retirarDaFila(entradas) {
+  const fila = lerFila();
+  for (const [chave, e] of entradas) if (fila[chave] && fila[chave].t === e.t) delete fila[chave];
+  gravarFila(fila);
+}
+
+function marcarFalha(chave, e, r) {
+  const msg = descreverErro(r);
+  estado.falhas.set(chave, msg);
+  const falhas = lsLer(LS.falhas(estado.anotador.id), []);
+  falhas.push({ chave, resposta: e.v, erro: msg, quando: new Date().toISOString() });
+  lsGravar(LS.falhas(estado.anotador.id), falhas.slice(-200));
+  retirarDaFila([[chave, e]]);
+  atualizarItem(chave);
+}
+
+function agendarRetentativa() {
+  clearTimeout(timerRetentativa);
+  timerRetentativa = setTimeout(enviarFila, espera);
+  espera = Math.min(espera * 2, 60000);
+}
+
+async function enviarFila() {
+  if (!estado.anotador) return;
+  if (enviando) { enviarDeNovo = true; return; }
+  enviando = true;
+  const anotadorId = estado.anotador.id;
+  try {
+    while (estado.anotador && estado.anotador.id === anotadorId) {
+      const entradas = Object.entries(lerFila()).slice(0, TAMANHO_LOTE);
+      if (!entradas.length) { espera = 2000; ultimoProblema = null; break; }
+      atualizarStatus('salvando');
+      const r = await rpc('salvar', montarCorpo(entradas));
+      if (r.ok) { retirarDaFila(entradas); ultimoProblema = null; espera = 2000; continue; }
+      if (r.offline || r.status >= 500 || r.status === 408 || r.status === 429) {
+        ultimoProblema = r.offline ? 'offline' : 'servidor';
+        if (!r.offline) mostrarErro(r, 'salvando respostas; nova tentativa automática');
+        agendarRetentativa();
+        break;
+      }
+      // 4xx: alguma resposta foi recusada. Envia uma a uma para isolar.
+      if (entradas.length === 1) {
+        marcarFalha(entradas[0][0], entradas[0][1], r);
+        mostrarErro(r, 'resposta recusada pelo servidor; as demais seguem sendo salvas');
+        continue;
+      }
+      let parar = false;
+      for (const ent of entradas) {
+        const r1 = await rpc('salvar', montarCorpo([ent]));
+        if (r1.ok) { retirarDaFila([ent]); continue; }
+        if (r1.offline || r1.status >= 500 || r1.status === 408 || r1.status === 429) {
+          ultimoProblema = r1.offline ? 'offline' : 'servidor';
+          if (!r1.offline) mostrarErro(r1, 'salvando respostas; nova tentativa automática');
+          agendarRetentativa(); parar = true; break;
+        }
+        marcarFalha(ent[0], ent[1], r1);
+        mostrarErro(r1, 'resposta recusada pelo servidor; as demais seguem sendo salvas');
+      }
+      if (parar) break;
+    }
+  } finally {
+    enviando = false;
+    atualizarStatus();
+    if (enviarDeNovo) { enviarDeNovo = false; enviarFila(); }
+  }
+}
+
+function atualizarStatus(modo) {
+  const s = $('status-salvar');
+  const pendentes = Object.keys(lerFila()).length;
+  const falhas = estado.falhas.size;
+  let msg, classe = '';
+  if (modo === 'salvando') msg = 'Salvando…';
+  else if (pendentes && ultimoProblema === 'offline')
+    { msg = 'Sem conexão: ' + plural(pendentes, 'resposta guardada', 'respostas guardadas') + ' neste aparelho; reenvio automático.'; classe = 'erro'; }
+  else if (pendentes && ultimoProblema === 'servidor')
+    { msg = 'Erro do servidor: ' + plural(pendentes, 'resposta aguardando', 'respostas aguardando') + '; nova tentativa automática.'; classe = 'erro'; }
+  else if (pendentes) msg = plural(pendentes, 'resposta aguardando envio', 'respostas aguardando envio');
+  else { msg = 'Tudo salvo ✓'; classe = 'ok'; }
+  if (falhas && modo !== 'salvando') { msg += ' ' + plural(falhas, 'resposta recusada', 'respostas recusadas') + ' pelo servidor (veja o aviso).'; classe = 'erro'; }
+  s.textContent = msg;
+  s.className = classe;
+  if (!$('tela-final').hidden) atualizarFinal();
+}
+
+window.addEventListener('online', () => { espera = 2000; enviarFila(); });
+setInterval(() => { if (Object.keys(lerFila()).length && !enviando) enviarFila(); }, 30000);
+window.addEventListener('beforeunload', e => {
+  if (estado.anotador && Object.keys(lerFila()).length) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// ====================================================================
+// Telas
+// ====================================================================
+const TELAS = ['tela-carregando', 'tela-tcle', 'tela-nomes', 'tela-rotulo', 'tela-final'];
+function mostrarTela(id) {
+  for (const t of TELAS) $(t).hidden = t !== id;
+  $('topo').hidden = !(estado.anotador && (id === 'tela-rotulo' || id === 'tela-final' || id === 'tela-tcle'));
+}
+function telaAtual() { return TELAS.find(t => !$(t).hidden); }
+
+// ---------- TCLE ----------
+let tcleCarregado = false;
+async function carregarTcle() {
+  if (tcleCarregado) return;
+  const destino = $('tcle-conteudo');
+  try {
+    const resp = await fetch('conteudo/tcle.html', { cache: 'no-cache' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    // Arquivo estático do próprio repositório (não vem do banco).
+    const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+    doc.querySelectorAll('script, iframe, object, embed').forEach(n => n.remove());
+    destino.replaceChildren(...[...doc.body.childNodes].map(n => document.importNode(n, true)));
+    tcleCarregado = true;
+    $('btn-concordo').disabled = false;
+  } catch (e) {
+    destino.replaceChildren(
+      el('p', { class: 'estado-item', role: 'alert' }, 'Não foi possível carregar o TCLE (' + e.message + ').'),
+      el('button', { type: 'button', class: 'secundario', onclick: () => carregarTcle() }, 'Tentar novamente'));
+  }
+}
+function abrirTcle(durante) {
+  $('btn-concordo').hidden = !!durante;
+  $('btn-voltar-anotacao').hidden = !durante;
+  if (durante) estado.telaAntesTcle = { tela: telaAtual(), rolagem: window.scrollY };
+  mostrarTela('tela-tcle');
+  window.scrollTo(0, 0);
+  carregarTcle();
+}
+$('btn-concordo').addEventListener('click', () => {
+  lsGravar(LS.tcle, { aceito: true, quando: new Date().toISOString(), versao: VERSAO });
+  iniciarDepoisDoTcle();
+});
+$('link-tcle').addEventListener('click', () => abrirTcle(true));
+$('btn-voltar-anotacao').addEventListener('click', () => {
+  const ant = estado.telaAntesTcle || { tela: 'tela-rotulo', rolagem: 0 };
+  mostrarTela(ant.tela);
+  window.scrollTo(0, ant.rolagem);
+  $('link-tcle').focus();
+});
+
+// ---------- Escolha do nome ----------
+async function mostrarNomes(aviso) {
+  estado.anotador = null;
+  mostrarTela('tela-nomes');
+  texto('nomes-aviso', aviso || '');
+  const lista = $('lista-nomes');
+  lista.replaceChildren(el('p', null, 'Carregando nomes…'));
+  const r = await rpc('listar_anotadores', {});
+  if (!r.ok) {
+    mostrarErro(r, 'carregando a lista de nomes');
+    lista.replaceChildren(el('button', { type: 'button', class: 'secundario', onclick: () => mostrarNomes() }, 'Tentar novamente'));
+    return;
+  }
+  esconderErro();
+  const nomes = Array.isArray(r.dados) ? r.dados : [];
+  if (!nomes.length) { lista.replaceChildren(el('p', null, 'Nenhum anotador cadastrado ainda.')); return; }
+  lista.replaceChildren(...nomes.map(a =>
+    el('button', { type: 'button', class: 'secundario', onclick: () => entrar(a.id) }, a.nome)));
+  $('titulo-nomes').focus();
+}
+$('btn-trocar').addEventListener('click', () => {
+  enviarFila();
+  try { localStorage.removeItem(LS.anotador); } catch {}
+  estado.rotulos = []; estado.respostas.clear(); estado.falhas.clear();
+  esconderErro();
+  mostrarNomes();
+});
+
+// ---------- Entrar ----------
+async function entrar(id) {
+  mostrarTela('tela-carregando');
+  const r = await rpc('entrar', { p_anotador: id });
+  if (!r.ok) {
+    mostrarErro(r, 'entrando');
+    mostrarTela('tela-carregando');
+    $('tela-carregando').replaceChildren(
+      el('p', null, descreverErro(r)),
+      el('p', null,
+        el('button', { type: 'button', onclick: () => entrar(id) }, 'Tentar novamente'), ' ',
+        el('button', { type: 'button', class: 'secundario', onclick: () => { try { localStorage.removeItem(LS.anotador); } catch {} mostrarNomes(); } }, 'Escolher outro nome')));
+    return;
+  }
+  if (!r.dados) {
+    try { localStorage.removeItem(LS.anotador); } catch {}
+    mostrarNomes('Pessoa não encontrada ou inativa. Escolha seu nome novamente.');
+    return;
+  }
+  esconderErro();
+  const d = r.dados;
+  estado.anotador = d.anotador;
+  estado.config = { ...PADRAO, ...(d.config || {}) };
+  estado.rotulos = (d.rotulos || []).map(x => ({ ...x, perguntas: x.perguntas || [], itens: x.itens || [] }));
+  estado.respostas = new Map();
+  estado.falhas = new Map();
+  estado.subpagina = new Map();
+  for (const m of d.respostas_mensagem || []) estado.respostas.set(chaveMsg(m.item), m.resposta);
+  for (const q of d.respostas_rotulo || []) estado.respostas.set(chavePerg(q.rotulo_id, q.pergunta_id), q.resposta);
+  // respostas ainda não enviadas deste aparelho valem por cima (são mais novas)
+  const validas = new Set(estado.rotulos.flatMap(chavesDoRotulo));
+  const fila = lerFila();
+  for (const [k, e] of Object.entries(fila)) {
+    if (validas.has(k)) estado.respostas.set(k, e.v); else delete fila[k];
+  }
+  gravarFila(fila);
+  lsGravar(LS.anotador, d.anotador.id);
+  texto('nome-atual', d.anotador.nome);
+
+  if (!estado.rotulos.length) {
+    mostrarTela('tela-final');
+    texto('titulo-final', 'Nenhuma mensagem atribuída');
+    texto('final-resumo', 'Ainda não há mensagens atribuídas a você. Fale com a equipe da pesquisa.');
+    $('final-pendencias').replaceChildren();
+    $('btn-final-voltar').hidden = true;
+    atualizarTopo();
+    return;
+  }
+  texto('titulo-final', 'Obrigado pela sua participação!');
+  $('btn-final-voltar').hidden = false;
+  const primeiro = estado.rotulos.findIndex(x => faltamNoRotulo(x) > 0);
+  if (primeiro === -1) irParaFinal(); else irParaRotulo(primeiro);
+  enviarFila();
+}
+
+// ---------- Topo ----------
+function atualizarTopo() {
+  const { total, feitas } = totais();
+  if (!$('tela-final').hidden) texto('prog-rotulo', 'Fim');
+  else texto('prog-rotulo', 'Rótulo ' + (estado.indice + 1) + ' de ' + estado.rotulos.length);
+  $('prog-rotulo').style.fontWeight = '650';
+  texto('prog-geral', feitas + ' de ' + total + ' respondidas');
+  $('barra-progresso').style.width = (total ? Math.round(100 * feitas / total) : 0) + '%';
+  atualizarStatus();
+}
+
+// ---------- Escala Likert ----------
+function criarLikert({ chave, rotulos, enunciadoId, descricaoId, filhosAntes }) {
+  const nome = 'q-' + chave.replace(/:/g, '-');
+  const atual = estado.respostas.get(chave);
+  const opcoes = [1, 2, 3, 4, 5].map(v => {
+    const input = el('input', { type: 'radio', name: nome, value: String(v) });
+    input.checked = atual === v;
+    input.addEventListener('change', () => { if (input.checked) registrarResposta(chave, v); });
+    input.addEventListener('focus', () => input.parentElement.classList.add('com-foco'));
+    input.addEventListener('blur', () => input.parentElement.classList.remove('com-foco'));
+    return el('label', { class: atual === v ? 'marcado' : '' },
+      input, el('span', { class: 'n' }, String(v)), ' ', el('span', { class: 't' }, rotulos[v]));
+  });
+  const caixa = el('fieldset', { class: 'likert-item', 'data-chave': chave,
+                                 'aria-labelledby': enunciadoId, 'aria-describedby': descricaoId || null },
+    filhosAntes,
+    el('div', { class: 'escala' }, opcoes),
+    el('div', { class: 'estado-item', 'aria-live': 'polite' }));
+  atualizarClasseItem(caixa, chave);
+  return caixa;
+}
+function rotulosEscala(min, max) {
+  return { 1: min || PADRAO.escala_mensagem_min, ...ESCALA_MEIO, 5: max || PADRAO.escala_mensagem_max };
+}
+function atualizarClasseItem(caixa, chave) {
+  const v = estado.respostas.get(chave);
+  caixa.classList.toggle('respondido', v !== undefined);
+  caixa.classList.toggle('falhou', estado.falhas.has(chave));
+  caixa.querySelectorAll('label').forEach((l, i) => {
+    l.classList.toggle('marcado', v === i + 1);
+    const inp = l.querySelector('input');
+    if (inp.checked !== (v === i + 1)) inp.checked = v === i + 1;
+  });
+  const est = caixa.querySelector('.estado-item');
+  est.textContent = estado.falhas.has(chave) ? 'Não salvo. ' + estado.falhas.get(chave) : '';
+}
+function atualizarItem(chave) {
+  const caixa = document.querySelector('.likert-item[data-chave="' + CSS.escape(chave) + '"]');
+  if (caixa) atualizarClasseItem(caixa, chave);
+}
+
+// ---------- Página do rótulo ----------
+function irParaRotulo(i, focarId) {
+  estado.indice = Math.max(0, Math.min(i, estado.rotulos.length - 1));
+  renderizarRotulo();
+  mostrarTela('tela-rotulo');
+  atualizarTopo();
+  window.scrollTo(0, 0);
+  if (focarId) {
+    const alvo = document.querySelector('.likert-item[data-chave="' + CSS.escape(focarId) + '"]');
+    if (alvo) { alvo.scrollIntoView({ block: 'center' }); focarItem(alvo); return; }
+  }
+  $('r-nome').focus({ preventScroll: true });
+}
+
+function renderizarRotulo() {
+  const r = estado.rotulos[estado.indice];
+  texto('r-posicao', 'Rótulo ' + (estado.indice + 1) + ' de ' + estado.rotulos.length);
+  texto('r-nome', r.nome);
+  texto('r-descricao', r.descricao);
+  texto('r-inclusao', r.criterios_inclusao);
+  texto('r-exclusao', r.criterios_exclusao);
+
+  $('secao-perguntas').hidden = r.perguntas.length === 0;
+  $('perguntas').replaceChildren(...r.perguntas.map(p => {
+    const id = 'perg-' + r.id + '-' + p.id;
+    return criarLikert({
+      chave: chavePerg(r.id, p.id),
+      rotulos: rotulosEscala(p.escala_min, p.escala_max),
+      enunciadoId: id,
+      filhosAntes: el('p', { class: 'enunciado', id }, p.texto),
+    });
+  }));
+
+  texto('pergunta-mensagem', estado.config.pergunta_mensagem);
+  const escalaMsg = rotulosEscala(estado.config.escala_mensagem_min, estado.config.escala_mensagem_max);
+  const paginas = Math.max(1, Math.ceil(r.itens.length / MENSAGENS_POR_PAGINA));
+  let pag = Math.min(estado.subpagina.get(r.id) || 0, paginas - 1);
+  estado.subpagina.set(r.id, pag);
+  const inicio = pag * MENSAGENS_POR_PAGINA;
+  const visiveis = r.itens.slice(inicio, inicio + MENSAGENS_POR_PAGINA);
+  $('mensagens').replaceChildren(...visiveis.map((it, j) => {
+    const id = 'msg-' + it.item;
+    return el('li', null, criarLikert({
+      chave: chaveMsg(it.item),
+      rotulos: escalaMsg,
+      enunciadoId: id,
+      descricaoId: 'pergunta-mensagem',
+      filhosAntes: [
+        el('p', { class: 'num-msg' }, 'Mensagem ' + (inicio + j + 1) + ' de ' + r.itens.length),
+        el('p', { class: 'mensagem', id }, it.mensagem),
+      ],
+    }));
+  }));
+  for (const alvo of ['pag-topo', 'pag-base']) {
+    const caixa = $(alvo);
+    if (paginas <= 1) { caixa.replaceChildren(); continue; }
+    caixa.replaceChildren(
+      el('button', { type: 'button', class: 'secundario', disabled: pag === 0,
+                     onclick: () => mudarSubpagina(-1) }, 'Mensagens anteriores'),
+      el('span', null, 'Mensagens ' + (inicio + 1) + '–' + (inicio + visiveis.length) + ' de ' + r.itens.length),
+      el('button', { type: 'button', class: 'secundario', disabled: pag >= paginas - 1,
+                     onclick: () => mudarSubpagina(1) }, 'Próximas mensagens'));
+  }
+  $('btn-anterior').disabled = estado.indice === 0;
+  texto('btn-proximo', estado.indice === estado.rotulos.length - 1 ? 'Concluir' : 'Próximo');
+}
+function mudarSubpagina(delta) {
+  const r = estado.rotulos[estado.indice];
+  estado.subpagina.set(r.id, (estado.subpagina.get(r.id) || 0) + delta);
+  renderizarRotulo();
+  $('titulo-mensagens').scrollIntoView({ block: 'start' });
+  const primeiro = $('mensagens').querySelector('.likert-item');
+  if (primeiro) focarItem(primeiro);
+}
+
+function focarItem(caixa) {
+  const alvo = caixa.querySelector('input:checked') || caixa.querySelector('input');
+  if (alvo) alvo.focus({ preventScroll: false });
+}
+
+function primeiraChaveFaltando(r) { return chavesDoRotulo(r).find(k => !estado.respostas.has(k)); }
+
+$('btn-anterior').addEventListener('click', () => { if (estado.indice > 0) irParaRotulo(estado.indice - 1); });
+$('btn-proximo').addEventListener('click', () => {
+  const r = estado.rotulos[estado.indice];
+  const faltam = faltamNoRotulo(r);
+  if (faltam > 0) {
+    texto('dlg-faltam-texto', (faltam === 1 ? 'Falta 1 resposta' : 'Faltam ' + faltam + ' respostas') +
+                               ' neste rótulo. Avançar mesmo assim?');
+    $('dlg-faltam').showModal();
+    $('dlg-avancar').focus();
+    return;
+  }
+  avancar();
+});
+function avancar() {
+  if (estado.indice < estado.rotulos.length - 1) irParaRotulo(estado.indice + 1);
+  else irParaFinal();
+}
+$('dlg-avancar').addEventListener('click', () => { $('dlg-faltam').close(); avancar(); });
+$('dlg-ficar').addEventListener('click', () => {
+  $('dlg-faltam').close();
+  const r = estado.rotulos[estado.indice];
+  const k = primeiraChaveFaltando(r);
+  if (k && k.startsWith('m:')) {
+    const pos = r.itens.findIndex(i => chaveMsg(i.item) === k);
+    const pag = Math.floor(pos / MENSAGENS_POR_PAGINA);
+    if (pag !== (estado.subpagina.get(r.id) || 0)) { estado.subpagina.set(r.id, pag); renderizarRotulo(); }
+  }
+  const alvo = k && document.querySelector('.likert-item[data-chave="' + CSS.escape(k) + '"]');
+  if (alvo) { alvo.scrollIntoView({ block: 'center' }); focarItem(alvo); }
+});
+
+// ---------- Página final ----------
+function irParaFinal() {
+  mostrarTela('tela-final');
+  atualizarTopo();
+  atualizarFinal();
+  window.scrollTo(0, 0);
+  $('titulo-final').focus();
+}
+function atualizarFinal() {
+  const { total, feitas } = totais();
+  const pend = estado.rotulos.map((r, i) => ({ r, i, faltam: faltamNoRotulo(r) })).filter(x => x.faltam > 0);
+  texto('final-resumo', pend.length
+    ? 'Você respondeu ' + feitas + ' de ' + total + ' itens. Ficaram sem resposta:'
+    : 'Você respondeu todos os ' + total + ' itens.');
+  $('final-pendencias').replaceChildren(pend.length ? el('ul', { class: 'pendencias' }, pend.map(x =>
+    el('li', null, x.r.nome + ' — ' + plural(x.faltam, 'resposta faltando', 'respostas faltando') + ' ',
+      el('button', { type: 'button', class: 'secundario',
+                     onclick: () => {
+                       const k = primeiraChaveFaltando(x.r);
+                       if (k && k.startsWith('m:')) {
+                         const pos = x.r.itens.findIndex(it => chaveMsg(it.item) === k);
+                         estado.subpagina.set(x.r.id, Math.floor(pos / MENSAGENS_POR_PAGINA));
+                       }
+                       irParaRotulo(x.i, k);
+                     } }, 'Ir para este rótulo')))) : '');
+  const pendentes = Object.keys(lerFila()).length;
+  texto('final-fila', pendentes
+    ? 'Atenção: ' + plural(pendentes, 'resposta ainda não foi enviada', 'respostas ainda não foram enviadas') +
+      ' ao servidor. Mantenha esta página aberta até aparecer “Tudo salvo”.'
+    : (estado.falhas.size ? plural(estado.falhas.size, 'resposta foi recusada', 'respostas foram recusadas') +
+       ' pelo servidor; veja o aviso no topo.' : ''));
+}
+$('btn-final-voltar').addEventListener('click', () => irParaRotulo(estado.rotulos.length - 1));
+
+// ---------- Teclado: 1 a 5 responde o item em foco ----------
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey) return;
+  if (!/^[1-5]$/.test(e.key)) return;
+  if ($('dlg-faltam').open) return;
+  const ativo = document.activeElement;
+  const caixa = ativo && ativo.closest && ativo.closest('.likert-item');
+  if (!caixa) return;
+  e.preventDefault();
+  const v = Number(e.key);
+  const inputs = caixa.querySelectorAll('input[type=radio]');
+  inputs[v - 1].checked = true;
+  registrarResposta(caixa.dataset.chave, v);
+  // passa para o próximo item da página
+  const todos = [...document.querySelectorAll('#tela-rotulo .likert-item')];
+  const prox = todos[todos.indexOf(caixa) + 1];
+  if (prox) { focarItem(prox); prox.scrollIntoView({ block: 'nearest' }); }
+  else $('btn-proximo').focus();
+});
+
+// ---------- Erros ----------
+$('btn-copiar-erro').addEventListener('click', async () => {
+  const t = $('erro-detalhe').textContent;
+  try { await navigator.clipboard.writeText(t); texto('btn-copiar-erro', 'Copiado ✓'); }
+  catch {
+    const sel = window.getSelection(); const rg = document.createRange();
+    rg.selectNodeContents($('erro-detalhe')); sel.removeAllRanges(); sel.addRange(rg);
+    texto('btn-copiar-erro', 'Selecionado: use Ctrl+C');
+  }
+  setTimeout(() => texto('btn-copiar-erro', 'Copiar detalhes'), 2500);
+});
+$('btn-fechar-erro').addEventListener('click', esconderErro);
+
+// ---------- Início ----------
+function iniciarDepoisDoTcle() {
+  const salvo = lsLer(LS.anotador, null);
+  if (salvo) entrar(salvo); else mostrarNomes();
+}
+function iniciar() {
+  texto('versao', VERSAO);
+  if (SUPABASE_URL.includes('SEU-PROJETO') || SUPABASE_ANON_KEY.includes('SUA-CHAVE')) {
+    mostrarErro({ offline: false, status: 0, funcao: '-', mensagem: 'Configure SUPABASE_URL e SUPABASE_ANON_KEY no index.html.' }, 'configuração');
+  }
+  const tcle = lsLer(LS.tcle, null);
+  if (tcle && tcle.aceito) iniciarDepoisDoTcle(); else abrirTcle(false);
+}
+iniciar();
+</script>
+</body>
+</html>
