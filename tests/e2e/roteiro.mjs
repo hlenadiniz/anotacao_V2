@@ -86,8 +86,8 @@ async function novaPagina(navegador, backend, { largura = 1000, altura = 900, co
     try {
       let corpo = readFileSync(path.join(RAIZ, arq), 'utf8');
       if (arq === '/index.html') corpo = corpo
-        .replace("'https://SEU-PROJETO.supabase.co'", `'${API}'`)
-        .replace("'SUA-CHAVE-ANON'", "'chave-anon-de-teste'");
+        .replace(/const SUPABASE_URL = '[^']*'/, `const SUPABASE_URL = '${API}'`)
+        .replace(/const SUPABASE_ANON_KEY = '[^']*'/, "const SUPABASE_ANON_KEY = 'chave-anon-de-teste'");
       await route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: corpo });
     } catch { await route.fulfill({ status: 404, body: 'não encontrado' }); }
   });
