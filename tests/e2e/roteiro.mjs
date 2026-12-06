@@ -20,7 +20,7 @@ const API = 'https://projeto-teste.supabase.co';
 function criarBackend({ mensagensNoPrimeiro = 5 } = {}) {
   const perguntas = [
     { id: 1, texto: 'Este rótulo é bom?', escala_min: 'Discordo totalmente', escala_max: 'Concordo totalmente' },
-    { id: 2, texto: 'A descrição deste rótulo é clara?', escala_min: 'Nada clara', escala_max: 'Muito clara' },
+    { id: 2, texto: 'A descrição é clara, precisa e de fácil compreensão?', escala_min: 'Não atende ao critério.', escala_2: 'Atende pouco ao critério.', escala_3: 'Atende parcialmente ao critério.', escala_4: 'Atende satisfatoriamente ao critério.', escala_max: 'Atende plenamente ao critério.' },
     { id: 3, texto: 'Os critérios de inclusão e exclusão são suficientes?', escala_min: 'Discordo totalmente', escala_max: 'Concordo totalmente' },
   ];
   let n = 100;
@@ -147,7 +147,10 @@ teste('TCLE, escolha do nome e 3 páginas na ordem certa, usando só o teclado',
   await page.getByRole('heading', { name: 'Critérios de inclusão' }).waitFor();
   await page.getByText('Exclua ironia.').waitFor();
   // extremos configuráveis por pergunta
-  await item(page, 'r:1:2').getByText('Muito clara').waitFor();
+  await item(page, 'r:1:2').getByText('Atende satisfatoriamente ao critério.').waitFor();
+  await item(page, 'r:1:2').getByText('Não atende ao critério.').waitFor();
+  await item(page, 'r:1:1').getByText('Nem concordo nem discordo').waitFor();
+  assert.equal(await page.getByText('Clareza').count(), 0, 'dimensão não aparece');
   // Próximo com faltas: aviso e segue
   await page.getByRole('button', { name: 'Próximo' }).click();
   assert.equal(await page.locator('#dlg-faltam-texto').textContent(), 'Faltam 8 respostas neste rótulo. Avançar mesmo assim?');

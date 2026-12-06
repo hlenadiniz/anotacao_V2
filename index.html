@@ -110,6 +110,13 @@
   .pendencias li { margin: 6px 0; }
   .versao { max-width: 860px; margin: -36px auto 0; padding: 0 12px 8px; text-align: right;
             font-size: .7rem; color: #5b6170; }
+  @media (max-width: 640px) {
+    .escala.escala-longa { grid-template-columns: 1fr; }
+    .escala.escala-longa label { flex-direction: row; justify-content: flex-start; gap: 10px;
+                                 padding: 8px 10px; min-height: 44px; text-align: left; }
+    .escala.escala-longa .n { min-width: 1.2em; text-align: center; }
+    .escala.escala-longa .t { font-size: .9rem !important; letter-spacing: 0 !important; }
+  }
   @media (max-width: 480px) {
     .escala { gap: 3px; }
     .escala label { padding: 6px 0; }
@@ -225,7 +232,7 @@
 // ====================================================================
 const SUPABASE_URL = 'https://qkmwgpssaxddqtmvgbpn.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrbXdncHNzYXhkZHF0bXZnYnBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTc5MjAsImV4cCI6MjExMjA3MzkyMH0.nlzAf7H-XsVt7cocWzd9P6LVq8AFsPwzRe8L2Q46umk';
-const VERSAO = 'v2026-12-05-2';
+const VERSAO = 'v2026-12-06-1';
 
 const MENSAGENS_POR_PAGINA = 30;   // acima disso, pagina as mensagens dentro do rótulo
 const TAMANHO_LOTE = 100;          // respostas por chamada de salvar
@@ -654,13 +661,16 @@ function criarLikert({ chave, rotulos, enunciadoId, descricaoId, filhosAntes }) 
   const caixa = el('fieldset', { class: 'likert-item', 'data-chave': chave,
                                  'aria-labelledby': enunciadoId, 'aria-describedby': descricaoId || null },
     filhosAntes,
-    el('div', { class: 'escala' }, opcoes),
+    el('div', { class: 'escala' + (Object.values(rotulos).some(t => String(t).length > 26) ? ' escala-longa' : '') }, opcoes),
     el('div', { class: 'estado-item', 'aria-live': 'polite' }));
   atualizarClasseItem(caixa, chave);
   return caixa;
 }
-function rotulosEscala(min, max) {
-  return { 1: min || PADRAO.escala_mensagem_min, ...ESCALA_MEIO, 5: max || PADRAO.escala_mensagem_max };
+function rotulosEscala(min, max, meio) {
+  meio = meio || {};
+  return { 1: min || PADRAO.escala_mensagem_min,
+           2: meio[2] || ESCALA_MEIO[2], 3: meio[3] || ESCALA_MEIO[3], 4: meio[4] || ESCALA_MEIO[4],
+           5: max || PADRAO.escala_mensagem_max };
 }
 function atualizarClasseItem(caixa, chave) {
   const v = estado.respostas.get(chave);
@@ -706,14 +716,15 @@ function renderizarRotulo() {
     const id = 'perg-' + r.id + '-' + p.id;
     return criarLikert({
       chave: chavePerg(r.id, p.id),
-      rotulos: rotulosEscala(p.escala_min, p.escala_max),
+      rotulos: rotulosEscala(p.escala_min, p.escala_max, { 2: p.escala_2, 3: p.escala_3, 4: p.escala_4 }),
       enunciadoId: id,
       filhosAntes: el('p', { class: 'enunciado', id }, p.texto),
     });
   }));
 
   texto('pergunta-mensagem', estado.config.pergunta_mensagem);
-  const escalaMsg = rotulosEscala(estado.config.escala_mensagem_min, estado.config.escala_mensagem_max);
+  const escalaMsg = rotulosEscala(estado.config.escala_mensagem_min, estado.config.escala_mensagem_max,
+    { 2: estado.config.escala_mensagem_2, 3: estado.config.escala_mensagem_3, 4: estado.config.escala_mensagem_4 });
   const paginas = Math.max(1, Math.ceil(r.itens.length / MENSAGENS_POR_PAGINA));
   let pag = Math.min(estado.subpagina.get(r.id) || 0, paginas - 1);
   estado.subpagina.set(r.id, pag);
