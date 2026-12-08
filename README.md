@@ -1,14 +1,18 @@
 # Formulário de anotação por rótulo
 
-Site em que pessoas avaliam **rótulos de classificação** e **mensagens de chat da Twitch** (português) numa escala Likert de 1 a 5. Cada rótulo tem uma página com, de cima para baixo: o cabeçalho do rótulo (nome, descrição, critérios de inclusão e exclusão), as perguntas sobre o rótulo e a lista de mensagens daquele rótulo.
+Site em que pessoas validam **descrições de rótulos de classificação** e **mensagens de chat da Twitch** (português). Cada rótulo tem uma página: contexto, descrição original e expandida lado a lado, seis critérios de comparação (−2 a +2) e a lista de mensagens do rótulo (escala Likert de 1 a 5).
 
 ## Como funciona
 
 - **Site estático**: um único `index.html` (CSS e JS embutidos, sem build), publicado no GitHub Pages. O TCLE fica em `conteudo/tcle.html`.
 - **Banco no Supabase**: o site só chama três funções RPC com a chave anon: `listar_anotadores`, `entrar` e `salvar`. Todas as tabelas têm RLS ligado e nenhum acesso direto para o anon. As mensagens ficam **só no banco**: `entrar` devolve apenas os itens atribuídos à pessoa.
+- **Uma página por rótulo**, de cima para baixo:
+  1. **Contexto** do domínio de origem e do domínio de destino (em português).
+  2. **Descrição original e descrição expandida**, lado a lado e identificadas.
+  3. **Seis critérios** que comparam as duas descrições, numa escala de −2 (original muito superior) a +2 (expandida muito superior).
+  4. **Mensagens** do rótulo, reanotadas com a descrição expandida como definição, na escala 1 a 5 (mesma pergunta e mesma escala das rodadas anteriores).
 - **Fluxo**: TCLE → escolha do nome (sem senha) → uma página por rótulo → página final com o que ficou sem resposta. Cada resposta é salva na hora. Se a internet cair, as respostas ficam guardadas no navegador e são reenviadas sozinhas. Se o servidor recusar uma resposta, aparece o erro real (status HTTP e mensagem) e as outras continuam sendo salvas.
-- **Distribuição**: `sortear_itens` dá cada mensagem a duas pessoas diferentes (1ª e 2ª leitura), equilibrando a carga.
-- **Textos editáveis no banco, sem mexer no código**: as perguntas do rótulo, a pergunta das mensagens e os extremos das escalas.
+- **Textos editáveis no banco, sem mexer no código**: descrições, critérios, contexto, instruções, a pergunta das mensagens e os textos das escalas.
 
 ## Arquivos
 
@@ -17,7 +21,7 @@ Site em que pessoas avaliam **rótulos de classificação** e **mensagens de cha
 | `index.html` | o site (edite só `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `VERSAO`) |
 | `conteudo/tcle.html` | texto do TCLE (**provisório**: troque pelo aprovado) |
 | `scripts/importar.py` | gera o SQL de carga a partir dos CSVs |
-| `data/rotulos.csv` | rótulos (os 3 do repositório são fictícios) |
+| `data/rotulos.csv` | rótulos de exemplo, com descrição original e expandida (**fictícios**) |
 | `data/mensagens.exemplo.csv` | 16 linhas fictícias (15 mensagens e 1 repetição) para teste |
 | `tests/` | testes do importador e roteiro Playwright (os testes SQL ficam com o guia privado) |
 
@@ -39,7 +43,7 @@ node tests/e2e/roteiro.mjs          # navegador, com RPC simulada (precisa de: n
 ```
 
 ## Premissas
-- Os mesmos anotadores avaliam todos os rótulos. Cada pessoa responde às perguntas do rótulo somente nos rótulos em que tem mensagens atribuídas.
+- Os mesmos anotadores avaliam todos os rótulos. Cada pessoa avalia as descrições (critérios) somente nos rótulos em que tem mensagens atribuídas. Com dois anotadores, cada mensagem vai para os dois.
 - Todas as mensagens de um rótulo aparecem na mesma página, com rolagem. Se uma pessoa tiver mais de 30 mensagens num rótulo, elas são paginadas de 30 em 30 dentro da página do rótulo, e o cabeçalho continua no topo da página.
 - Não há mensagens de controle nem rodadas por sufixo de tabela. Um projeto Supabase novo atende uma rodada.
 - A ordem das mensagens é embaralhada de forma fixa **por pessoa**: `md5(item || 'ordem' || anotador)`. Incluir o anotador faz as duas pessoas que leem o mesmo item o verem em posições diferentes.

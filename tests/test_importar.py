@@ -86,7 +86,7 @@ class TesteImportar(unittest.TestCase):
         nomes = [os.path.basename(a) for a in res["arquivos"]]
         self.assertEqual(nomes, ["10_rotulos.sql", "20_itens_001.sql", "20_itens_002.sql", "20_itens_003.sql"])
         self.assertIn("on conflict (rotulo_id, message_content) do nothing", res["sql"])
-        self.assertIn("on conflict (nome) do nothing", res["sql"])
+        self.assertIn("on conflict (nome) do update set", res["sql"])
 
     def test_emojis_e_multilinha(self):
         res = self.rodar('rotulo,mensagem\nA,"linha 1\nlinha 2 😀"\n')
@@ -100,6 +100,19 @@ class TesteImportar(unittest.TestCase):
     def test_campos_demais_avisam(self):
         with self.assertRaises(importar.ErroImportacao):
             self.rodar('rotulo,mensagem\nA,"oi",sobrando\n')
+
+    def test_formato_da_taxonomia_e_descricao_expandida(self):
+        tax = 'LABEL,DESCRIPTION,EXPANDED_DESCRIPTION\nA,orig a,\nB,"orig, b","exp b ""x"""\n'
+        res = self.rodar("rotulo,mensagem\nA,oi\n", rotulos=tax)
+        self.assertEqual(res["rotulos"], 2)
+        self.assertIn("(1, 'A', 'orig a', null,", res["sql"])
+        self.assertIn("(2, 'B', 'orig, b', 'exp b \"x\"',", res["sql"])
+        self.assertIn("descricao_expandida = coalesce(excluded.descricao_expandida", res["sql"])
+
+    def test_descricao_com_quebra_de_linha_e_aspas_simples(self):
+        tax = 'nome,descricao\nA,"linha 1\nlinha 2 it\'s"\n'
+        res = self.rodar("rotulo,mensagem\nA,oi\n", rotulos=tax)
+        self.assertIn("'linha 1\nlinha 2 it''s'", res["sql"])
 
     def test_exemplo_do_repositorio(self):
         log = io.StringIO()

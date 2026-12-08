@@ -67,12 +67,22 @@
   .nomes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
   .nomes button { width: 100%; }
 
-  .cabecalho-rotulo .descricao { font-size: 1.05rem; }
-  .criterios { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 8px; }
-  @media (min-width: 640px) { .criterios { grid-template-columns: 1fr 1fr; } }
-  .criterios > div { border-left: 4px solid var(--borda); padding-left: 10px; }
-  .criterios .inc { border-color: #15803d; }
-  .criterios .exc { border-color: var(--erro); }
+  .contexto, .lado-a-lado { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 8px; }
+  @media (min-width: 720px) { .contexto, .lado-a-lado { grid-template-columns: 1fr 1fr; } }
+  .contexto > div { border-left: 4px solid var(--borda); padding-left: 10px; }
+  .contexto h3 { margin-top: 0; }
+  .desc { border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; background: #fff; min-width: 0; }
+  .desc h3 { margin: 0 0 6px; font-size: 1rem; }
+  .desc.original { border-top: 4px solid #b91c1c; }
+  .desc.expandida { border-top: 4px solid #1d4ed8; }
+  .desc p { margin: 0; }
+  .def-mensagens { margin-bottom: 10px; }
+  .sem-expandida { color: var(--erro); font-style: italic; }
+  .enunciado .criterio-nome { display: block; }
+  .desc-criterio { margin: 0 0 8px; color: var(--suave); overflow-wrap: anywhere; }
+  .escala.escala-criterio label.lado-original.marcado { background: #b91c1c; border-color: #b91c1c; }
+  .escala.escala-criterio label.lado-expandida.marcado { background: #1d4ed8; }
+  .escala.escala-criterio label.lado-neutro.marcado { background: #4b5563; border-color: #4b5563; }
 
   .pergunta-mensagem { font-weight: 600; background: #eef2ff; border-radius: 8px; padding: 8px 12px; }
   .lista-itens { list-style: none; margin: 0; padding: 0; }
@@ -178,20 +188,31 @@
     <article class="cartao cabecalho-rotulo" aria-labelledby="r-nome">
       <p class="dica" id="r-posicao"></p>
       <h1 id="r-nome" tabindex="-1"></h1>
-      <p id="r-descricao" class="descricao texto-longo"></p>
-      <div class="criterios">
-        <div class="inc"><h2>Critérios de inclusão</h2><p id="r-inclusao" class="texto-longo"></p></div>
-        <div class="exc"><h2>Critérios de exclusão</h2><p id="r-exclusao" class="texto-longo"></p></div>
+      <h2>Contexto</h2>
+      <div class="contexto">
+        <div><h3>Contexto do domínio de origem</h3><p id="ctx-origem" class="texto-longo"></p></div>
+        <div><h3>Contexto do domínio de destino</h3><p id="ctx-destino" class="texto-longo"></p></div>
       </div>
     </article>
 
-    <section class="cartao" id="secao-perguntas" aria-labelledby="titulo-perguntas">
-      <h2 id="titulo-perguntas">Avaliação do rótulo</h2>
-      <div id="perguntas"></div>
+    <section class="cartao" aria-labelledby="titulo-descricoes">
+      <h2 id="titulo-descricoes">Descrições do rótulo</h2>
+      <div class="lado-a-lado">
+        <div class="desc original"><h3>Descrição original</h3><p id="r-original" class="texto-longo"></p></div>
+        <div class="desc expandida"><h3>Descrição expandida</h3><p id="r-expandida" class="texto-longo"></p></div>
+      </div>
+    </section>
+
+    <section class="cartao" id="secao-criterios" aria-labelledby="titulo-criterios">
+      <h2 id="titulo-criterios">Avaliação das descrições</h2>
+      <p class="dica" id="instrucao-criterios"></p>
+      <div id="criterios"></div>
     </section>
 
     <section class="cartao" aria-labelledby="titulo-mensagens">
       <h2 id="titulo-mensagens">Avaliação das mensagens</h2>
+      <div class="desc expandida def-mensagens"><h3>Definição do rótulo (descrição expandida)</h3><p id="r-expandida-msgs" class="texto-longo"></p></div>
+      <p class="dica" id="instrucao-mensagens"></p>
       <p class="pergunta-mensagem" id="pergunta-mensagem"></p>
       <p class="dica">Dica: use Tab para ir de um item ao outro e as teclas 1 a 5 para responder.</p>
       <div class="paginacao-msg" id="pag-topo"></div>
@@ -232,7 +253,7 @@
 // ====================================================================
 const SUPABASE_URL = 'https://qkmwgpssaxddqtmvgbpn.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrbXdncHNzYXhkZHF0bXZnYnBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTc5MjAsImV4cCI6MjExMjA3MzkyMH0.nlzAf7H-XsVt7cocWzd9P6LVq8AFsPwzRe8L2Q46umk';
-const VERSAO = 'v2026-12-06-1';
+const VERSAO = 'v2026-12-08-1';
 
 const MENSAGENS_POR_PAGINA = 30;   // acima disso, pagina as mensagens dentro do rótulo
 const TAMANHO_LOTE = 100;          // respostas por chamada de salvar
@@ -355,6 +376,7 @@ function esconderErro() { $('area-erro').hidden = true; }
 const estado = {
   anotador: null,           // {id, nome}
   rotulos: [],
+  criterios: [],
   config: { ...PADRAO },
   respostas: new Map(),     // chave -> 1..5
   falhas: new Map(),        // chave -> mensagem de erro
@@ -363,10 +385,14 @@ const estado = {
   telaAntesTcle: null,
 };
 const chaveMsg = item => 'm:' + item;
-const chavePerg = (rotuloId, perguntaId) => 'r:' + rotuloId + ':' + perguntaId;
+const chaveCrit = (rotuloId, criterioId) => 'c:' + rotuloId + ':' + criterioId;
+const ehCriterio = chave => chave.startsWith('c:');
+// índice 0..4 da opção <-> valor gravado (mensagens: 1..5; critérios: -2..+2)
+const valorDoIndice = (chave, i) => ehCriterio(chave) ? i - 2 : i + 1;
+const textoDoValor = v => v > 0 ? '+' + v : v < 0 ? '\u2212' + Math.abs(v) : '0';
 
 function chavesDoRotulo(r) {
-  return [...r.perguntas.map(p => chavePerg(r.id, p.id)), ...r.itens.map(i => chaveMsg(i.item))];
+  return [...estado.criterios.map(c => chaveCrit(r.id, c.id)), ...r.itens.map(i => chaveMsg(i.item))];
 }
 function faltamNoRotulo(r) { return chavesDoRotulo(r).filter(k => !estado.respostas.has(k)).length; }
 function totais() {
@@ -401,13 +427,13 @@ function registrarResposta(chave, valor) {
 }
 
 function montarCorpo(entradas) {
-  const p_mensagens = [], p_rotulos = [];
+  const p_mensagens = [], p_criterios = [];
   for (const [chave, e] of entradas) {
     const partes = chave.split(':');
     if (partes[0] === 'm') p_mensagens.push({ item: Number(partes[1]), resposta: e.v });
-    else p_rotulos.push({ rotulo_id: Number(partes[1]), pergunta_id: Number(partes[2]), resposta: e.v });
+    else p_criterios.push({ rotulo_id: Number(partes[1]), criterio_id: Number(partes[2]), resposta: e.v });
   }
-  return { p_anotador: estado.anotador.id, p_mensagens, p_rotulos };
+  return { p_anotador: estado.anotador.id, p_mensagens, p_criterios };
 }
 
 function retirarDaFila(entradas) {
@@ -574,7 +600,7 @@ async function mostrarNomes(aviso) {
 $('btn-trocar').addEventListener('click', () => {
   enviarFila();
   try { localStorage.removeItem(LS.anotador); } catch {}
-  estado.rotulos = []; estado.respostas.clear(); estado.falhas.clear();
+  estado.rotulos = []; estado.criterios = []; estado.respostas.clear(); estado.falhas.clear();
   esconderErro();
   mostrarNomes();
 });
@@ -602,12 +628,13 @@ async function entrar(id) {
   const d = r.dados;
   estado.anotador = d.anotador;
   estado.config = { ...PADRAO, ...(d.config || {}) };
-  estado.rotulos = (d.rotulos || []).map(x => ({ ...x, perguntas: x.perguntas || [], itens: x.itens || [] }));
+  estado.criterios = d.criterios || [];
+  estado.rotulos = (d.rotulos || []).map(x => ({ ...x, itens: x.itens || [] }));
   estado.respostas = new Map();
   estado.falhas = new Map();
   estado.subpagina = new Map();
   for (const m of d.respostas_mensagem || []) estado.respostas.set(chaveMsg(m.item), m.resposta);
-  for (const q of d.respostas_rotulo || []) estado.respostas.set(chavePerg(q.rotulo_id, q.pergunta_id), q.resposta);
+  for (const q of d.respostas_criterio || []) estado.respostas.set(chaveCrit(q.rotulo_id, q.criterio_id), q.resposta);
   // respostas ainda não enviadas deste aparelho valem por cima (são mais novas)
   const validas = new Set(estado.rotulos.flatMap(chavesDoRotulo));
   const fila = lerFila();
@@ -646,22 +673,27 @@ function atualizarTopo() {
 }
 
 // ---------- Escala Likert ----------
-function criarLikert({ chave, rotulos, enunciadoId, descricaoId, filhosAntes }) {
+function criarLikert({ chave, rotulos, enunciadoId, descricaoId, filhosAntes, vertical }) {
   const nome = 'q-' + chave.replace(/:/g, '-');
   const atual = estado.respostas.get(chave);
-  const opcoes = [1, 2, 3, 4, 5].map(v => {
+  const criterio = ehCriterio(chave);
+  const opcoes = [1, 2, 3, 4, 5].map((pos, i) => {
+    const v = valorDoIndice(chave, i);
     const input = el('input', { type: 'radio', name: nome, value: String(v) });
     input.checked = atual === v;
     input.addEventListener('change', () => { if (input.checked) registrarResposta(chave, v); });
     input.addEventListener('focus', () => input.parentElement.classList.add('com-foco'));
     input.addEventListener('blur', () => input.parentElement.classList.remove('com-foco'));
-    return el('label', { class: atual === v ? 'marcado' : '' },
-      input, el('span', { class: 'n' }, String(v)), ' ', el('span', { class: 't' }, rotulos[v]));
+    const lado = !criterio ? null : v < 0 ? 'lado-original' : v > 0 ? 'lado-expandida' : 'lado-neutro';
+    return el('label', { class: (atual === v ? 'marcado ' : '') + (lado || '') },
+      input, el('span', { class: 'n' }, criterio ? textoDoValor(v) : String(v)), ' ',
+      el('span', { class: 't' }, rotulos[pos]));
   });
+  const longa = vertical || Object.values(rotulos).some(t => String(t).length > 26);
   const caixa = el('fieldset', { class: 'likert-item', 'data-chave': chave,
                                  'aria-labelledby': enunciadoId, 'aria-describedby': descricaoId || null },
     filhosAntes,
-    el('div', { class: 'escala' + (Object.values(rotulos).some(t => String(t).length > 26) ? ' escala-longa' : '') }, opcoes),
+    el('div', { class: 'escala' + (longa ? ' escala-longa' : '') + (criterio ? ' escala-criterio' : '') }, opcoes),
     el('div', { class: 'estado-item', 'aria-live': 'polite' }));
   atualizarClasseItem(caixa, chave);
   return caixa;
@@ -677,9 +709,10 @@ function atualizarClasseItem(caixa, chave) {
   caixa.classList.toggle('respondido', v !== undefined);
   caixa.classList.toggle('falhou', estado.falhas.has(chave));
   caixa.querySelectorAll('label').forEach((l, i) => {
-    l.classList.toggle('marcado', v === i + 1);
+    const marcado = v === valorDoIndice(chave, i);
+    l.classList.toggle('marcado', marcado);
     const inp = l.querySelector('input');
-    if (inp.checked !== (v === i + 1)) inp.checked = v === i + 1;
+    if (inp.checked !== marcado) inp.checked = marcado;
   });
   const est = caixa.querySelector('.estado-item');
   est.textContent = estado.falhas.has(chave) ? 'Não salvo. ' + estado.falhas.get(chave) : '';
@@ -707,18 +740,33 @@ function renderizarRotulo() {
   const r = estado.rotulos[estado.indice];
   texto('r-posicao', 'Rótulo ' + (estado.indice + 1) + ' de ' + estado.rotulos.length);
   texto('r-nome', r.nome);
-  texto('r-descricao', r.descricao);
-  texto('r-inclusao', r.criterios_inclusao);
-  texto('r-exclusao', r.criterios_exclusao);
+  texto('ctx-origem', estado.config.contexto_origem);
+  texto('ctx-destino', estado.config.contexto_destino);
+  texto('r-original', r.descricao);
+  for (const id of ['r-expandida', 'r-expandida-msgs']) {
+    const alvo = $(id);
+    alvo.textContent = r.descricao_expandida || '(Descrição expandida ainda não cadastrada. Avise a equipe da pesquisa.)';
+    alvo.classList.toggle('sem-expandida', !r.descricao_expandida);
+  }
+  texto('instrucao-criterios', (estado.config.instrucao_criterios || '') +
+        ' Teclado: as teclas 1 a 5 correspondem a \u22122, \u22121, 0, +1 e +2.');
+  texto('instrucao-mensagens', estado.config.instrucao_mensagens);
 
-  $('secao-perguntas').hidden = r.perguntas.length === 0;
-  $('perguntas').replaceChildren(...r.perguntas.map(p => {
-    const id = 'perg-' + r.id + '-' + p.id;
+  const escalaCrit = {};
+  for (let i = 1; i <= 5; i++) escalaCrit[i] = estado.config['escala_criterio_' + i] || ('Opção ' + i);
+  $('secao-criterios').hidden = estado.criterios.length === 0;
+  $('criterios').replaceChildren(...estado.criterios.map(c => {
+    const id = 'crit-' + r.id + '-' + c.id;
     return criarLikert({
-      chave: chavePerg(r.id, p.id),
-      rotulos: rotulosEscala(p.escala_min, p.escala_max, { 2: p.escala_2, 3: p.escala_3, 4: p.escala_4 }),
+      chave: chaveCrit(r.id, c.id),
+      rotulos: escalaCrit,
       enunciadoId: id,
-      filhosAntes: el('p', { class: 'enunciado', id }, p.texto),
+      descricaoId: id + '-d',
+      vertical: true,
+      filhosAntes: [
+        el('p', { class: 'enunciado', id }, el('span', { class: 'criterio-nome' }, c.nome)),
+        el('p', { class: 'desc-criterio', id: id + '-d' }, c.descricao),
+      ],
     });
   }));
 
@@ -846,10 +894,10 @@ document.addEventListener('keydown', e => {
   const caixa = ativo && ativo.closest && ativo.closest('.likert-item');
   if (!caixa) return;
   e.preventDefault();
-  const v = Number(e.key);
+  const idx = Number(e.key) - 1;
   const inputs = caixa.querySelectorAll('input[type=radio]');
-  inputs[v - 1].checked = true;
-  registrarResposta(caixa.dataset.chave, v);
+  inputs[idx].checked = true;
+  registrarResposta(caixa.dataset.chave, valorDoIndice(caixa.dataset.chave, idx));
   // passa para o próximo item da página
   const todos = [...document.querySelectorAll('#tela-rotulo .likert-item')];
   const prox = todos[todos.indexOf(caixa) + 1];

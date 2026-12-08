@@ -14,3 +14,8 @@ node_modules/
 # SQL de administração fica fora do repositório público
 sql/
 tests/sql/
+
+# dados reais da pesquisa (rótulos reais, groundtruth)
+data/rotulos_reais*.csv
+data/groundtruth*.csv
+data/taxonomia*.csv

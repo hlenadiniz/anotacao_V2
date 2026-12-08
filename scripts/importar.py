@@ -7,7 +7,9 @@ Uso:
         --mensagens data/mensagens.csv --saida saida_sql --bloco 300
 
 Lê:
-  - rotulos.csv: ordem,nome,descricao,criterios_inclusao,criterios_exclusao
+  - rotulos.csv: nome (ou LABEL), descricao (ou DESCRIPTION), descricao_expandida
+    (opcional; também EXPANDED_DESCRIPTION), ordem (opcional: se faltar vale a
+    ordem do arquivo). Colunas criterios_inclusao/criterios_exclusao são opcionais.
   - mensagens.csv: coluna do rótulo (rotulo/label/class_name) e coluna da
     mensagem (message_content/mensagem/text/examples). Coluna opcional
     persona. Outras colunas são ignoradas.
@@ -27,7 +29,10 @@ import sys
 
 COLUNAS_ROTULO = ("rotulo", "rótulo", "label", "class_name")
 COLUNAS_MENSAGEM = ("message_content", "mensagem", "text", "examples")
-COLUNAS_ROTULOS_CSV = ("ordem", "nome", "descricao", "criterios_inclusao", "criterios_exclusao")
+ALIAS_NOME = ("nome", "label", "rotulo", "rótulo")
+ALIAS_DESCRICAO = ("descricao", "descrição", "description")
+ALIAS_EXPANDIDA = ("descricao_expandida", "descrição_expandida", "expanded_description", "expanded",
+                   "descricao_refinada")
 DELIMITADORES = (",", ";", "\t", "|")
 
 RE_MENCAO = re.compile(r"@(?!user\b)\w+", re.IGNORECASE)
@@ -86,29 +91,42 @@ def sql_texto(valor: str | None) -> str:
     return "'" + valor.replace("\x00", "").replace("'", "''") + "'"
 
 
+def _coluna_opcional(colunas: list[str], candidatas: tuple[str, ...]) -> str | None:
+    minusculas = {c.lower(): c for c in colunas}
+    return next((minusculas[c] for c in candidatas if c in minusculas), None)
+
+
 def ler_rotulos(caminho: str) -> list[dict]:
     colunas, registros = ler_csv(caminho)
-    faltando = [c for c in COLUNAS_ROTULOS_CSV if c not in colunas]
-    if faltando:
-        raise ErroImportacao(f"{caminho}: faltam as colunas {', '.join(faltando)}.")
+    col_nome = escolher_coluna(colunas, ALIAS_NOME, caminho, "nome do rótulo")
+    col_desc = escolher_coluna(colunas, ALIAS_DESCRICAO, caminho, "descrição")
+    col_exp = _coluna_opcional(colunas, ALIAS_EXPANDIDA)
+    col_ordem = _coluna_opcional(colunas, ("ordem",))
+    col_inc = _coluna_opcional(colunas, ("criterios_inclusao",))
+    col_exc = _coluna_opcional(colunas, ("criterios_exclusao",))
     rotulos, nomes = [], set()
-    for linha, reg in registros:
-        nome = (reg["nome"] or "").strip()
+    for posicao, (linha, reg) in enumerate(registros, start=1):
+        nome = (reg[col_nome] or "").strip()
         if not nome:
-            raise ErroImportacao(f"{caminho}, linha {linha}: rótulo sem nome.")
+            continue  # linha em branco no fim do arquivo
         if nome in nomes:
             raise ErroImportacao(f"{caminho}, linha {linha}: rótulo repetido: {nome!r}.")
-        try:
-            ordem = int((reg["ordem"] or "").strip())
-        except ValueError:
-            raise ErroImportacao(f"{caminho}, linha {linha}: ordem inválida: {reg['ordem']!r}.")
+        if col_ordem and (reg[col_ordem] or "").strip():
+            try:
+                ordem = int(reg[col_ordem].strip())
+            except ValueError:
+                raise ErroImportacao(f"{caminho}, linha {linha}: ordem inválida: {reg[col_ordem]!r}.")
+        else:
+            ordem = posicao
         nomes.add(nome)
+        expandida = ((reg[col_exp] or "").strip() if col_exp else "") or None
         rotulos.append({
             "ordem": ordem,
             "nome": nome,
-            "descricao": (reg["descricao"] or "").strip(),
-            "criterios_inclusao": (reg["criterios_inclusao"] or "").strip(),
-            "criterios_exclusao": (reg["criterios_exclusao"] or "").strip(),
+            "descricao": (reg[col_desc] or "").strip(),
+            "descricao_expandida": expandida,
+            "criterios_inclusao": ((reg[col_inc] or "").strip() if col_inc else ""),
+            "criterios_exclusao": ((reg[col_exc] or "").strip() if col_exc else ""),
         })
     if not rotulos:
         raise ErroImportacao(f"{caminho}: nenhum rótulo encontrado.")
@@ -160,12 +178,19 @@ def ler_mensagens(caminho: str, nomes_rotulos: set[str]) -> dict:
 def gerar_sql_rotulos(rotulos: list[dict]) -> str:
     linhas = ",\n".join(
         f"  ({r['ordem']}, {sql_texto(r['nome'])}, {sql_texto(r['descricao'])}, "
+        f"{sql_texto(r['descricao_expandida'])}, "
         f"{sql_texto(r['criterios_inclusao'])}, {sql_texto(r['criterios_exclusao'])})"
         for r in rotulos)
     return ("-- Gerado por scripts/importar.py. Cole no SQL Editor.\n"
-            "insert into public.rotulos (ordem, nome, descricao, criterios_inclusao, criterios_exclusao)\n"
+            "-- Rodar de novo ATUALIZA as descrições; a expandida só é trocada se vier preenchida.\n"
+            "insert into public.rotulos (ordem, nome, descricao, descricao_expandida, criterios_inclusao, criterios_exclusao)\n"
             f"values\n{linhas}\n"
-            "on conflict (nome) do nothing;\n")
+            "on conflict (nome) do update set\n"
+            "  ordem = excluded.ordem,\n"
+            "  descricao = excluded.descricao,\n"
+            "  descricao_expandida = coalesce(excluded.descricao_expandida, public.rotulos.descricao_expandida),\n"
+            "  criterios_inclusao = excluded.criterios_inclusao,\n"
+            "  criterios_exclusao = excluded.criterios_exclusao;\n")
 
 
 def gerar_sql_itens(bloco: list[dict], numero: int, total: int) -> str:
@@ -208,7 +233,7 @@ def importar(rotulos_csv: str, mensagens_csv: str, saida: str, tamanho_bloco: in
             f.write(gerar_sql_itens(bloco, n, len(blocos)))
         arquivos.append(caminho)
 
-    log(f"Rótulos: {len(rotulos)}")
+    log(f"Rótulos: {len(rotulos)} ({sum(1 for r in rotulos if r['descricao_expandida'])} com descrição expandida)")
     log(f"Mensagens únicas: {len(mensagens)}")
     log(f"Repetições exatas removidas (mesmo rótulo e mesma mensagem): {res['repetidas']}")
     if res["vazias"]:

@@ -17,32 +17,44 @@ const ORIGEM = 'http://anotacao.test';
 const API = 'https://projeto-teste.supabase.co';
 
 // ---------------------------------------------------------------- backend simulado
-function criarBackend({ mensagensNoPrimeiro = 5 } = {}) {
-  const perguntas = [
-    { id: 1, texto: 'Este rótulo é bom?', escala_min: 'Discordo totalmente', escala_max: 'Concordo totalmente' },
-    { id: 2, texto: 'A descrição é clara, precisa e de fácil compreensão?', escala_min: 'Não atende ao critério.', escala_2: 'Atende pouco ao critério.', escala_3: 'Atende parcialmente ao critério.', escala_4: 'Atende satisfatoriamente ao critério.', escala_max: 'Atende plenamente ao critério.' },
-    { id: 3, texto: 'Os critérios de inclusão e exclusão são suficientes?', escala_min: 'Discordo totalmente', escala_max: 'Concordo totalmente' },
-  ];
+function criarBackend({ mensagensNoPrimeiro = 5, semExpandida = false } = {}) {
+  const criterios = [
+    ['Adequação contextual', 'A definição é adequada ao ambiente de redes sociais, particularmente às características e interações da Twitch.'],
+    ['Especificidade', 'A definição é suficientemente específica para identificar manifestações concretas do risco.'],
+    ['Precisão conceitual', 'A definição estabelece limites claros sobre o que constitui ou não uma instância do risco.'],
+    ['Cobertura', 'A definição contempla diferentes manifestações relevantes do risco na plataforma.'],
+    ['Fidelidade conceitual', 'A definição preserva o significado essencial da definição original.'],
+    ['Aplicabilidade operacional', 'A definição oferece elementos suficientemente claros para orientar a classificação.'],
+  ].map(([nome, descricao], i) => ({ id: i + 1, nome, descricao }));
   let n = 100;
-  const msgs = k => Array.from({ length: k }, (_, i) => ({ item: ++n, mensagem: `mensagem fictícia ${n} 😀` }));
+  const msgs = k => Array.from({ length: k }, () => ({ item: ++n, mensagem: `mensagem fictícia ${n} 😀` }));
+  const exp = nome => semExpandida ? null : `EXPANDIDA de ${nome}`;
   const rotulos = [
-    { id: 1, ordem: 1, nome: 'Elogio', descricao: 'Mensagem que elogia.', criterios_inclusao: 'Inclua elogios.', criterios_exclusao: 'Exclua ironia.', perguntas, itens: msgs(mensagensNoPrimeiro) },
-    { id: 2, ordem: 2, nome: 'Pergunta sobre o jogo', descricao: 'Pergunta sobre o jogo.', criterios_inclusao: 'Inclua dúvidas.', criterios_exclusao: 'Exclua perguntas pessoais.', perguntas, itens: msgs(3) },
-    { id: 3, ordem: 3, nome: 'Spam', descricao: 'Mensagem repetitiva.', criterios_inclusao: 'Inclua repetições.', criterios_exclusao: 'Exclua mensagens únicas.', perguntas, itens: [
+    { id: 1, ordem: 1, nome: 'Elogio', descricao: 'ORIGINAL de Elogio', descricao_expandida: exp('Elogio'), itens: msgs(mensagensNoPrimeiro) },
+    { id: 2, ordem: 2, nome: 'Pergunta sobre o jogo', descricao: 'ORIGINAL de Pergunta', descricao_expandida: exp('Pergunta'), itens: msgs(3) },
+    { id: 3, ordem: 3, nome: 'Spam', descricao: 'ORIGINAL de Spam', descricao_expandida: exp('Spam'), itens: [
       { item: ++n, mensagem: '<img src=x onerror="window.__xss=1"> <b>negrito?</b> & "aspas" \'apóstrofo\'' },
       { item: ++n, mensagem: 'K'.repeat(400) },
       { item: ++n, mensagem: 'essa trilha sonora é linda, '.repeat(15) + '💜✨🔥' },
     ] },
   ];
+  const config = {
+    pergunta_mensagem: 'O rótulo acima classifica corretamente a mensagem apresentada.',
+    contexto_origem: 'Domínio de origem: classificação indicativa brasileira de conteúdo audiovisual.',
+    contexto_destino: 'Plataforma: Twitch\nIdioma: português brasileiro (pt-BR)',
+    instrucao_criterios: 'Compare as duas descrições em cada critério abaixo.',
+    instrucao_mensagens: 'Avalie as mensagens usando a descrição expandida acima como definição do rótulo.',
+    escala_criterio_1: 'Original muito superior', escala_criterio_2: 'Original superior', escala_criterio_3: 'Equivalentes',
+    escala_criterio_4: 'Expandida superior', escala_criterio_5: 'Expandida muito superior',
+  };
   const b = {
-    rotulos,
+    rotulos, criterios, config,
     anotadores: [{ id: 1, nome: 'Ana' }, { id: 2, nome: 'Bruno' }],
     respostasMensagem: new Map(), // `${anotador}:${item}` -> resposta
-    respostasRotulo: new Map(),   // `${anotador}:${rotulo}:${pergunta}` -> resposta
+    respostasCriterio: new Map(), // `${anotador}:${rotulo}:${criterio}` -> resposta
     offline: false,
     falhas500: 0,
     chamadas: [],
-    config: { pergunta_mensagem: 'O rótulo acima classifica corretamente a mensagem apresentada.' },
   };
   const itensDe = () => new Set(rotulos.flatMap(r => r.itens.map(i => i.item)));
   b.tratar = (funcao, corpo) => {
@@ -52,23 +64,25 @@ function criarBackend({ mensagensNoPrimeiro = 5 } = {}) {
       const a = b.anotadores.find(x => x.id === corpo.p_anotador);
       if (!a) return [200, null];
       return [200, {
-        anotador: a, config: b.config, rotulos,
+        anotador: a, config, criterios, rotulos,
         respostas_mensagem: [...b.respostasMensagem].filter(([k]) => k.startsWith(a.id + ':'))
           .map(([k, v]) => ({ item: Number(k.split(':')[1]), resposta: v })),
-        respostas_rotulo: [...b.respostasRotulo].filter(([k]) => k.startsWith(a.id + ':'))
-          .map(([k, v]) => ({ rotulo_id: Number(k.split(':')[1]), pergunta_id: Number(k.split(':')[2]), resposta: v })),
+        respostas_criterio: [...b.respostasCriterio].filter(([k]) => k.startsWith(a.id + ':'))
+          .map(([k, v]) => ({ rotulo_id: Number(k.split(':')[1]), criterio_id: Number(k.split(':')[2]), resposta: v })),
       }];
     }
     if (funcao === 'salvar') {
       const erro = m => [400, { code: '22023', details: null, hint: null, message: m }];
-      const ms = corpo.p_mensagens || [], rs = corpo.p_rotulos || [];
-      for (const x of [...ms, ...rs]) if (!Number.isInteger(x.resposta) || x.resposta < 1 || x.resposta > 5)
-        return erro(`Resposta fora da escala 1 a 5 (resposta ${x.resposta})`);
+      const ms = corpo.p_mensagens || [], cs = corpo.p_criterios || [];
+      for (const x of ms) if (!Number.isInteger(x.resposta) || x.resposta < 1 || x.resposta > 5)
+        return erro(`Resposta fora da escala 1 a 5 (item ${x.item}: resposta ${x.resposta})`);
+      for (const x of cs) if (!Number.isInteger(x.resposta) || x.resposta < -2 || x.resposta > 2)
+        return erro(`Resposta de critério fora da escala -2 a +2 (resposta ${x.resposta})`);
       const validos = itensDe();
       for (const x of ms) if (!validos.has(x.item)) return erro(`Item não atribuído a este anotador: ${x.item}`);
       for (const x of ms) b.respostasMensagem.set(`${corpo.p_anotador}:${x.item}`, x.resposta);
-      for (const x of rs) b.respostasRotulo.set(`${corpo.p_anotador}:${x.rotulo_id}:${x.pergunta_id}`, x.resposta);
-      return [200, ms.length + rs.length];
+      for (const x of cs) b.respostasCriterio.set(`${corpo.p_anotador}:${x.rotulo_id}:${x.criterio_id}`, x.resposta);
+      return [200, ms.length + cs.length];
     }
     return [404, { message: 'função desconhecida' }];
   };
@@ -137,23 +151,35 @@ teste('TCLE, escolha do nome e 3 páginas na ordem certa, usando só o teclado',
   await page.keyboard.press('Enter');
   await page.locator('#r-nome', { hasText: 'Elogio' }).waitFor();
   assert.equal(await page.locator('#prog-rotulo').textContent(), 'Rótulo 1 de 3');
-  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 20 respondidas');
-  // ordem vertical: cabeçalho, perguntas, mensagens
+  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 29 respondidas');
+  // ordem vertical: nome/contexto, descrições, critérios, mensagens
   const y = async sel => (await page.locator(sel).boundingBox()).y;
-  const [yCab, yPerg, yMsg] = [await y('.cabecalho-rotulo'), await y('#secao-perguntas'), await y('#mensagens')];
-  assert.ok(yCab < yPerg && yPerg < yMsg, 'ordem cabeçalho < perguntas < mensagens');
-  assert.equal(await page.locator('#perguntas .likert-item').count(), 3);
+  const [yCab, yDesc, yCrit, yMsg] = [await y('.cabecalho-rotulo'), await y('#titulo-descricoes'), await y('#secao-criterios'), await y('#mensagens')];
+  assert.ok(yCab < yDesc && yDesc < yCrit && yCrit < yMsg, 'ordem contexto < descrições < critérios < mensagens');
+  await page.getByText('Plataforma: Twitch').waitFor();
+  await page.getByRole('heading', { name: 'Contexto do domínio de origem' }).waitFor();
+  // original e expandida lado a lado e identificadas
+  const orig = await page.locator('.desc.original').boundingBox();
+  const expa = await page.locator('#titulo-descricoes ~ .lado-a-lado .desc.expandida').boundingBox();
+  assert.ok(Math.abs(orig.y - expa.y) < 2 && orig.x < expa.x, 'original à esquerda, expandida à direita');
+  assert.equal(await page.locator('#r-original').textContent(), 'ORIGINAL de Elogio');
+  assert.equal(await page.locator('#r-expandida').textContent(), 'EXPANDIDA de Elogio');
+  await page.getByRole('heading', { name: 'Descrição original' }).waitFor();
+  await page.getByRole('heading', { name: 'Descrição expandida' }).first().waitFor();
+  assert.equal(await page.locator('#r-expandida-msgs').textContent(), 'EXPANDIDA de Elogio', 'mensagens mostram a expandida');
+  assert.equal(await page.locator('#criterios .likert-item').count(), 6);
   assert.equal(await page.locator('#mensagens .likert-item').count(), 5);
-  await page.getByRole('heading', { name: 'Critérios de inclusão' }).waitFor();
-  await page.getByText('Exclua ironia.').waitFor();
-  // extremos configuráveis por pergunta
-  await item(page, 'r:1:2').getByText('Atende satisfatoriamente ao critério.').waitFor();
-  await item(page, 'r:1:2').getByText('Não atende ao critério.').waitFor();
-  await item(page, 'r:1:1').getByText('Nem concordo nem discordo').waitFor();
+  // escala dos critérios: −2 a +2 com os textos do banco
+  const rotulosCrit = await item(page, 'c:1:1').locator('label').allTextContents();
+  assert.deepEqual(rotulosCrit.map(x => x.replace(/\s+/g, ' ').trim()),
+    ['\u22122 Original muito superior', '\u22121 Original superior', '0 Equivalentes', '+1 Expandida superior', '+2 Expandida muito superior']);
+  await item(page, 'c:1:5').getByText('Fidelidade conceitual').waitFor();
   assert.equal(await page.getByText('Clareza').count(), 0, 'dimensão não aparece');
+  // mensagens continuam na escala 1 a 5 de concordância
+  await item(page, 'm:101').getByText('Nem concordo nem discordo').waitFor();
   // Próximo com faltas: aviso e segue
   await page.getByRole('button', { name: 'Próximo' }).click();
-  assert.equal(await page.locator('#dlg-faltam-texto').textContent(), 'Faltam 8 respostas neste rótulo. Avançar mesmo assim?');
+  assert.equal(await page.locator('#dlg-faltam-texto').textContent(), 'Faltam 11 respostas neste rótulo. Avançar mesmo assim?');
   await page.keyboard.press('Enter'); // foco está em "Avançar mesmo assim"
   await page.locator('#r-nome', { hasText: 'Pergunta sobre o jogo' }).waitFor();
   assert.equal(await page.locator('#prog-rotulo').textContent(), 'Rótulo 2 de 3');
@@ -168,7 +194,7 @@ teste('TCLE, escolha do nome e 3 páginas na ordem certa, usando só o teclado',
   // "Ficar e responder" leva ao primeiro item sem resposta
   await page.getByRole('button', { name: 'Próximo' }).click();
   await page.getByRole('button', { name: 'Ficar e responder' }).click();
-  assert.equal(await page.evaluate(() => document.activeElement.closest('.likert-item').dataset.chave), 'r:1:1');
+  assert.equal(await page.evaluate(() => document.activeElement.closest('.likert-item').dataset.chave), 'c:1:1');
   assert.deepEqual(erros, []);
 });
 
@@ -177,19 +203,26 @@ teste('teclas 1 a 5, salvamento automático e volta ao primeiro rótulo incomple
   const { page, ctx, erros } = await novaPagina(nav, b);
   await aceitarEEntrar(page);
   // foca o primeiro item e responde tudo pelo teclado (foco avança sozinho)
-  await item(page, 'r:1:1').locator('input').first().focus();
-  for (const tecla of ['5', '4', '3', '1', '2', '3', '4', '5']) await page.keyboard.press(tecla);
+  await item(page, 'c:1:1').locator('input').first().focus();
+  // 6 critérios (1..5 = −2..+2) e depois 5 mensagens (1..5)
+  for (const tecla of ['1', '2', '3', '4', '5', '3', '5', '4', '3', '1', '2']) await page.keyboard.press(tecla);
   assert.ok(await page.getByRole('button', { name: 'Próximo' }).evaluate(e => e === document.activeElement), 'foco vai para Próximo');
   await statusSalvo(page);
-  assert.equal(b.respostasRotulo.get('1:1:1'), 5);
-  assert.equal(b.respostasRotulo.get('1:1:3'), 3);
-  assert.equal(b.respostasMensagem.get('1:101'), 1);
-  assert.equal(b.respostasMensagem.get('1:105'), 5);
-  assert.equal(await page.locator('#prog-geral').textContent(), '8 de 20 respondidas');
+  assert.equal(b.respostasCriterio.get('1:1:1'), -2);
+  assert.equal(b.respostasCriterio.get('1:1:2'), -1);
+  assert.equal(b.respostasCriterio.get('1:1:3'), 0);
+  assert.equal(b.respostasCriterio.get('1:1:4'), 1);
+  assert.equal(b.respostasCriterio.get('1:1:5'), 2);
+  assert.equal(b.respostasCriterio.get('1:1:6'), 0);
+  assert.equal(b.respostasMensagem.get('1:101'), 5);
+  assert.equal(b.respostasMensagem.get('1:105'), 2);
+  assert.equal(await page.locator('#prog-geral').textContent(), '11 de 29 respondidas');
   // corrigir uma resposta com clique
   await responder(page, 'm:101', 2);
+  await responder(page, 'c:1:2', 5);
   await statusSalvo(page);
   assert.equal(b.respostasMensagem.get('1:101'), 2);
+  assert.equal(b.respostasCriterio.get('1:1:2'), 2, 'clique no 5º botão do critério vale +2');
   // Próximo sem faltas: não mostra aviso
   await page.getByRole('button', { name: 'Próximo' }).click();
   assert.equal(await page.locator('#dlg-faltam').evaluate(d => d.open), false);
@@ -201,7 +234,8 @@ teste('teclas 1 a 5, salvamento automático e volta ao primeiro rótulo incomple
   assert.ok(await item(page, 'm:106').locator('input').nth(3).isChecked());
   await page.getByRole('button', { name: 'Anterior' }).click();
   assert.ok(await item(page, 'm:101').locator('input').nth(1).isChecked());
-  assert.ok(await item(page, 'r:1:1').locator('input').nth(4).isChecked());
+  assert.ok(await item(page, 'c:1:1').locator('input').nth(0).isChecked(), 'critério −2 marcado');
+  assert.ok(await item(page, 'c:1:5').locator('input').nth(4).isChecked(), 'critério +2 marcado');
   // outro aparelho (contexto novo, sem localStorage)
   const outro = await novaPagina(nav, b);
   await aceitarEEntrar(outro.page);
@@ -217,13 +251,14 @@ teste('resposta 7 e item não atribuído: servidor recusa, erro real aparece, fi
   const { page } = await novaPagina(nav, b);
   await aceitarEEntrar(page);
   // injeta respostas inválidas direto na fila, como se viessem de um bug
-  await page.evaluate(() => { registrarResposta('m:101', 7); registrarResposta('m:999', 3); });
+  await page.evaluate(() => { registrarResposta('m:101', 7); registrarResposta('m:999', 3); registrarResposta('c:1:2', 3); });
   await responder(page, 'm:102', 4);
-  await responder(page, 'r:1:1', 5);
+  await responder(page, 'c:1:1', 5);
   await page.locator('#status-salvar', { hasText: 'recusada' }).waitFor();
   await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('anotacao:fila:1') || '{}')).length === 0);
   assert.equal(b.respostasMensagem.get('1:102'), 4, 'resposta válida foi salva');
-  assert.equal(b.respostasRotulo.get('1:1:1'), 5, 'resposta válida do rótulo foi salva');
+  assert.equal(b.respostasCriterio.get('1:1:1'), 2, 'resposta válida de critério (+2) foi salva');
+  assert.equal(b.respostasCriterio.has('1:1:2'), false);
   assert.equal(b.respostasMensagem.has('1:101'), false);
   const resumo = await page.locator('#erro-resumo').textContent();
   assert.match(resumo, /HTTP 400/);
@@ -232,10 +267,10 @@ teste('resposta 7 e item não atribuído: servidor recusa, erro real aparece, fi
   const det = await page.locator('#erro-detalhe').textContent();
   assert.match(det, /HTTP: 400/);
   assert.match(det, /código: 22023/);
-  assert.match(det, /Resposta fora da escala|Item não atribuído/);
+  assert.match(det, /Resposta fora da escala|Item não atribuído|Resposta de critério fora da escala/);
   await item(page, 'm:101').getByText('Não salvo').waitFor();
   const falhas = await page.evaluate(() => JSON.parse(localStorage.getItem('anotacao:falhas:1')));
-  assert.equal(falhas.length, 2);
+  assert.equal(falhas.length, 3);
   // depois disso a fila continua funcionando
   await responder(page, 'm:103', 3);
   await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('anotacao:fila:1') || '{}')).length === 0);
@@ -308,8 +343,8 @@ teste('página final lista pendências e leva de volta ao rótulo', async nav =>
   const { page } = await novaPagina(nav, b);
   await aceitarEEntrar(page);
   // responde todo o rótulo 1
-  await item(page, 'r:1:1').locator('input').first().focus();
-  for (let i = 0; i < 8; i++) await page.keyboard.press('4');
+  await item(page, 'c:1:1').locator('input').first().focus();
+  for (let i = 0; i < 11; i++) await page.keyboard.press('4');
   await page.getByRole('button', { name: 'Próximo' }).click();
   await page.getByRole('button', { name: 'Próximo' }).click();
   await page.getByRole('button', { name: 'Avançar mesmo assim' }).click();
@@ -319,11 +354,11 @@ teste('página final lista pendências e leva de volta ao rótulo', async nav =>
   assert.equal(await page.locator('#prog-rotulo').textContent(), 'Fim');
   const itens = await page.locator('.pendencias li').allTextContents();
   assert.equal(itens.length, 2);
-  assert.match(itens[0], /Pergunta sobre o jogo — 6 respostas faltando/);
-  assert.match(itens[1], /Spam — 6 respostas faltando/);
+  assert.match(itens[0], /Pergunta sobre o jogo — 9 respostas faltando/);
+  assert.match(itens[1], /Spam — 9 respostas faltando/);
   await page.locator('.pendencias li').nth(1).getByRole('button', { name: 'Ir para este rótulo' }).click();
   await page.locator('#r-nome', { hasText: 'Spam' }).waitFor();
-  assert.equal(await page.evaluate(() => document.activeElement.closest('.likert-item').dataset.chave), 'r:3:1');
+  assert.equal(await page.evaluate(() => document.activeElement.closest('.likert-item').dataset.chave), 'c:3:1');
 });
 
 teste('"Ver TCLE com instruções" não perde o progresso; "Trocar de pessoa" volta aos nomes', async nav => {
@@ -345,7 +380,7 @@ teste('"Ver TCLE com instruções" não perde o progresso; "Trocar de pessoa" vo
   await page.locator('#r-nome', { hasText: 'Elogio' }).waitFor();
   assert.equal(await page.locator('#nome-atual').textContent(), 'Bruno');
   assert.equal(await item(page, 'm:106').count(), 0);
-  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 20 respondidas');
+  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 29 respondidas');
 });
 
 teste('rótulo com mais de 30 mensagens é paginado e mantém o cabeçalho', async nav => {
@@ -358,7 +393,27 @@ teste('rótulo com mais de 30 mensagens é paginado e mantém o cabeçalho', asy
   assert.equal(await page.locator('#mensagens .likert-item').count(), 5);
   await page.locator('#pag-topo', { hasText: 'Mensagens 31–35 de 35' }).waitFor();
   assert.equal(await page.locator('#r-nome').textContent(), 'Elogio');
-  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 50 respondidas');
+  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 59 respondidas');
+});
+
+teste('descrição expandida ainda não cadastrada: avisa em vez de mostrar vazio', async nav => {
+  const b = criarBackend({ semExpandida: true });
+  const { page } = await novaPagina(nav, b);
+  await aceitarEEntrar(page);
+  await page.locator('#r-expandida', { hasText: 'ainda não cadastrada' }).waitFor();
+  assert.ok(await page.locator('#r-expandida').evaluate(e => e.classList.contains('sem-expandida')));
+});
+
+teste('no celular as descrições ficam uma abaixo da outra e os critérios em lista', async nav => {
+  const b = criarBackend();
+  const { page } = await novaPagina(nav, b, { largura: 360, altura: 740 });
+  await aceitarEEntrar(page);
+  const orig = await page.locator('.desc.original').boundingBox();
+  const expa = await page.locator('#titulo-descricoes ~ .lado-a-lado .desc.expandida').boundingBox();
+  assert.ok(expa.y > orig.y + orig.height - 1 && Math.abs(orig.x - expa.x) < 2, 'empilhadas no celular');
+  const l = await item(page, 'c:1:1').locator('label').nth(4).boundingBox();
+  assert.ok(l.width > 250 && l.height >= 44, 'opção de critério em linha inteira, com área de toque');
+  assert.ok(await page.evaluate(() => document.documentElement.scrollWidth) <= 360);
 });
 
 teste('erro ao entrar (400) mostra status e mensagem, não "sem conexão"', async nav => {
