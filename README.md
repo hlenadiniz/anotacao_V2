@@ -1,6 +1,6 @@
 # Formulário de anotação por rótulo
 
-Site em que pessoas validam **descrições de rótulos de classificação** e **mensagens de chat da Twitch** (português). Cada rótulo tem uma página: contexto, descrição original e expandida lado a lado, seis critérios de comparação (−2 a +2) e a lista de mensagens do rótulo (escala Likert de 1 a 5).
+Site em que pessoas validam **descrições de rótulos de classificação** e **mensagens de chat da Twitch** (português). Cada rótulo tem uma página: contexto, descrição original e expandida lado a lado, seis critérios de comparação (−2 a +2) e a lista de mensagens do rótulo (escala de concordância de −2 a +2).
 
 ## Como funciona
 
@@ -10,7 +10,7 @@ Site em que pessoas validam **descrições de rótulos de classificação** e **
   1. **Contexto** do domínio de origem e do domínio de destino (em português).
   2. **Descrição original e descrição expandida**, lado a lado e identificadas.
   3. **Seis critérios** que comparam as duas descrições, numa escala de −2 (original muito superior) a +2 (expandida muito superior).
-  4. **Mensagens** do rótulo, reanotadas com a descrição expandida como definição, na escala 1 a 5 (mesma pergunta e mesma escala das rodadas anteriores).
+  4. **Mensagens** do rótulo, reanotadas com a descrição expandida como definição, na escala de −2 a +2 (−2 Discordo totalmente … +2 Concordo totalmente), com a mesma pergunta das rodadas anteriores.
 - **Fluxo**: TCLE → escolha do nome (sem senha) → uma página por rótulo → página final com o que ficou sem resposta. Cada resposta é salva na hora. Se a internet cair, as respostas ficam guardadas no navegador e são reenviadas sozinhas. Se o servidor recusar uma resposta, aparece o erro real (status HTTP e mensagem) e as outras continuam sendo salvas.
 - **Textos editáveis no banco, sem mexer no código**: descrições, critérios, contexto, instruções, a pergunta das mensagens e os textos das escalas.
 

@@ -214,7 +214,7 @@
       <div class="desc expandida def-mensagens"><h3>Definição do rótulo (descrição expandida)</h3><p id="r-expandida-msgs" class="texto-longo"></p></div>
       <p class="dica" id="instrucao-mensagens"></p>
       <p class="pergunta-mensagem" id="pergunta-mensagem"></p>
-      <p class="dica">Dica: use Tab para ir de um item ao outro e as teclas 1 a 5 para responder.</p>
+      <p class="dica">Dica: use Tab para ir de um item ao outro. As teclas 1 a 5 respondem −2, −1, 0, +1 e +2.</p>
       <div class="paginacao-msg" id="pag-topo"></div>
       <ol class="lista-itens" id="mensagens"></ol>
       <div class="paginacao-msg" id="pag-base"></div>
@@ -253,7 +253,7 @@
 // ====================================================================
 const SUPABASE_URL = 'https://qkmwgpssaxddqtmvgbpn.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrbXdncHNzYXhkZHF0bXZnYnBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTc5MjAsImV4cCI6MjExMjA3MzkyMH0.nlzAf7H-XsVt7cocWzd9P6LVq8AFsPwzRe8L2Q46umk';
-const VERSAO = 'v2026-12-08-1';
+const VERSAO = 'v2026-12-08-2';
 
 const MENSAGENS_POR_PAGINA = 30;   // acima disso, pagina as mensagens dentro do rótulo
 const TAMANHO_LOTE = 100;          // respostas por chamada de salvar
@@ -387,8 +387,8 @@ const estado = {
 const chaveMsg = item => 'm:' + item;
 const chaveCrit = (rotuloId, criterioId) => 'c:' + rotuloId + ':' + criterioId;
 const ehCriterio = chave => chave.startsWith('c:');
-// índice 0..4 da opção <-> valor gravado (mensagens: 1..5; critérios: -2..+2)
-const valorDoIndice = (chave, i) => ehCriterio(chave) ? i - 2 : i + 1;
+// índice 0..4 da opção <-> valor gravado (mensagens e critérios: -2..+2)
+const valorDoIndice = (chave, i) => i - 2;
 const textoDoValor = v => v > 0 ? '+' + v : v < 0 ? '\u2212' + Math.abs(v) : '0';
 
 function chavesDoRotulo(r) {
@@ -686,7 +686,7 @@ function criarLikert({ chave, rotulos, enunciadoId, descricaoId, filhosAntes, ve
     input.addEventListener('blur', () => input.parentElement.classList.remove('com-foco'));
     const lado = !criterio ? null : v < 0 ? 'lado-original' : v > 0 ? 'lado-expandida' : 'lado-neutro';
     return el('label', { class: (atual === v ? 'marcado ' : '') + (lado || '') },
-      input, el('span', { class: 'n' }, criterio ? textoDoValor(v) : String(v)), ' ',
+      input, el('span', { class: 'n' }, textoDoValor(v)), ' ',
       el('span', { class: 't' }, rotulos[pos]));
   });
   const longa = vertical || Object.values(rotulos).some(t => String(t).length > 26);

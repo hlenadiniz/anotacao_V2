@@ -74,8 +74,8 @@ function criarBackend({ mensagensNoPrimeiro = 5, semExpandida = false } = {}) {
     if (funcao === 'salvar') {
       const erro = m => [400, { code: '22023', details: null, hint: null, message: m }];
       const ms = corpo.p_mensagens || [], cs = corpo.p_criterios || [];
-      for (const x of ms) if (!Number.isInteger(x.resposta) || x.resposta < 1 || x.resposta > 5)
-        return erro(`Resposta fora da escala 1 a 5 (item ${x.item}: resposta ${x.resposta})`);
+      for (const x of ms) if (!Number.isInteger(x.resposta) || x.resposta < -2 || x.resposta > 2)
+        return erro(`Resposta fora da escala -2 a +2 (item ${x.item}: resposta ${x.resposta})`);
       for (const x of cs) if (!Number.isInteger(x.resposta) || x.resposta < -2 || x.resposta > 2)
         return erro(`Resposta de critério fora da escala -2 a +2 (resposta ${x.resposta})`);
       const validos = itensDe();
@@ -176,7 +176,9 @@ teste('TCLE, escolha do nome e 3 páginas na ordem certa, usando só o teclado',
   await item(page, 'c:1:5').getByText('Fidelidade conceitual').waitFor();
   assert.equal(await page.getByText('Clareza').count(), 0, 'dimensão não aparece');
   // mensagens continuam na escala 1 a 5 de concordância
-  await item(page, 'm:101').getByText('Nem concordo nem discordo').waitFor();
+  const rotulosMsg = await item(page, 'm:101').locator('label').allTextContents();
+  assert.deepEqual(rotulosMsg.map(x => x.replace(/\s+/g, ' ').trim()),
+    ['\u22122 Discordo totalmente', '\u22121 Discordo parcialmente', '0 Nem concordo nem discordo', '+1 Concordo parcialmente', '+2 Concordo totalmente']);
   // Próximo com faltas: aviso e segue
   await page.getByRole('button', { name: 'Próximo' }).click();
   assert.equal(await page.locator('#dlg-faltam-texto').textContent(), 'Faltam 11 respostas neste rótulo. Avançar mesmo assim?');
@@ -214,14 +216,16 @@ teste('teclas 1 a 5, salvamento automático e volta ao primeiro rótulo incomple
   assert.equal(b.respostasCriterio.get('1:1:4'), 1);
   assert.equal(b.respostasCriterio.get('1:1:5'), 2);
   assert.equal(b.respostasCriterio.get('1:1:6'), 0);
-  assert.equal(b.respostasMensagem.get('1:101'), 5);
-  assert.equal(b.respostasMensagem.get('1:105'), 2);
+  assert.equal(b.respostasMensagem.get('1:101'), 2, 'tecla 5 = +2');
+  assert.equal(b.respostasMensagem.get('1:103'), 0, 'tecla 3 = 0');
+  assert.equal(b.respostasMensagem.get('1:104'), -2, 'tecla 1 = −2');
+  assert.equal(b.respostasMensagem.get('1:105'), -1, 'tecla 2 = −1');
   assert.equal(await page.locator('#prog-geral').textContent(), '11 de 29 respondidas');
   // corrigir uma resposta com clique
   await responder(page, 'm:101', 2);
   await responder(page, 'c:1:2', 5);
   await statusSalvo(page);
-  assert.equal(b.respostasMensagem.get('1:101'), 2);
+  assert.equal(b.respostasMensagem.get('1:101'), -1, 'clique no 2º botão vale −1');
   assert.equal(b.respostasCriterio.get('1:1:2'), 2, 'clique no 5º botão do critério vale +2');
   // Próximo sem faltas: não mostra aviso
   await page.getByRole('button', { name: 'Próximo' }).click();
@@ -256,7 +260,7 @@ teste('resposta 7 e item não atribuído: servidor recusa, erro real aparece, fi
   await responder(page, 'c:1:1', 5);
   await page.locator('#status-salvar', { hasText: 'recusada' }).waitFor();
   await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('anotacao:fila:1') || '{}')).length === 0);
-  assert.equal(b.respostasMensagem.get('1:102'), 4, 'resposta válida foi salva');
+  assert.equal(b.respostasMensagem.get('1:102'), 1, 'resposta válida foi salva');
   assert.equal(b.respostasCriterio.get('1:1:1'), 2, 'resposta válida de critério (+2) foi salva');
   assert.equal(b.respostasCriterio.has('1:1:2'), false);
   assert.equal(b.respostasMensagem.has('1:101'), false);
@@ -274,7 +278,7 @@ teste('resposta 7 e item não atribuído: servidor recusa, erro real aparece, fi
   // depois disso a fila continua funcionando
   await responder(page, 'm:103', 3);
   await page.waitForFunction(() => Object.keys(JSON.parse(localStorage.getItem('anotacao:fila:1') || '{}')).length === 0);
-  assert.equal(b.respostasMensagem.get('1:103'), 3);
+  assert.equal(b.respostasMensagem.get('1:103'), 0);
 });
 
 teste('offline: guarda no aparelho, diz "sem conexão" e reenvia quando volta', async nav => {
@@ -291,8 +295,8 @@ teste('offline: guarda no aparelho, diz "sem conexão" e reenvia quando volta', 
   b.offline = false;
   await page.evaluate(() => window.dispatchEvent(new Event('online')));
   await statusSalvo(page);
-  assert.equal(b.respostasMensagem.get('1:101'), 5);
-  assert.equal(b.respostasMensagem.get('1:102'), 1);
+  assert.equal(b.respostasMensagem.get('1:101'), 2);
+  assert.equal(b.respostasMensagem.get('1:102'), -2);
 });
 
 teste('erro 5xx: mostra status HTTP e tenta de novo sozinho', async nav => {
@@ -304,7 +308,7 @@ teste('erro 5xx: mostra status HTTP e tenta de novo sozinho', async nav => {
   await page.locator('#erro-resumo', { hasText: 'HTTP 503' }).waitFor();
   await page.locator('#status-salvar', { hasText: 'Erro do servidor' }).waitFor();
   await statusSalvo(page); // nova tentativa automática em ~2 s
-  assert.equal(b.respostasMensagem.get('1:101'), 3);
+  assert.equal(b.respostasMensagem.get('1:101'), 0);
 });
 
 teste('mensagens com HTML, emojis e textos longos aparecem como texto puro; 360 px sem rolagem lateral', async nav => {
