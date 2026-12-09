@@ -20,6 +20,8 @@ Site em que pessoas validam **descrições de rótulos de classificação** e **
 |---|---|
 | `index.html` | o site (edite só `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `VERSAO`) |
 | `conteudo/tcle.html` | texto do TCLE (**provisório**: troque pelo aprovado) |
+| `pais/index.html` | segunda avaliação, em `…/pais/`: 5 pais/mães comparam duas descrições de cada rótulo (esquerda x direita, sorteadas), sem mensagens |
+| `conteudo/tcle_pais.html` | TCLE da avaliação dos pais (**provisório**) |
 | `scripts/importar.py` | gera o SQL de carga a partir dos CSVs |
 | `data/rotulos.csv` | rótulos de exemplo, com descrição original e expandida (**fictícios**) |
 | `data/mensagens.exemplo.csv` | 16 linhas fictícias (15 mensagens e 1 repetição) para teste |
@@ -35,11 +37,16 @@ Site em que pessoas validam **descrições de rótulos de classificação** e **
 
 Os comandos de administração (cadastro, distribuição, conferência, troca de textos e exportação) ficam no guia privado da equipe, fora deste repositório.
 
+## Avaliação dos pais (`/pais/`)
+
+É uma avaliação separada da de anotação: não usa mensagens nem as atribuições. Cada pai/mãe (Pai/Mãe 1 a 5, sem cadastro nem senha) vê o TCLE, uma página "Avaliação" com o contexto e, para cada rótulo, duas descrições lado a lado. O site chama as descrições só de "esquerda" e "direita": o lado de cada uma é sorteado na primeira vez que a pessoa entra e depois fica fixo, e o servidor nunca informa qual é a original e qual é a expandida. Em cada rótulo há 6 critérios (cinco opções, de "a da esquerda é muito superior" a "a da direita é muito superior") e 5 comentários abertos e opcionais. Tudo é salvo automaticamente, com a mesma fila de reenvio do site principal. As tabelas têm prefixo `pais_` e o SQL fica no guia privado, como o resto. Teste: `node tests/e2e/pais.mjs`.
+
 ## Testes
 ```bash
 tests/rodar_tudo.sh                 # tudo
 python3 -m unittest discover -s tests   # importador
-node tests/e2e/roteiro.mjs          # navegador, com RPC simulada (precisa de: npm i playwright && npx playwright install chromium)
+node tests/e2e/roteiro.mjs          # navegador, com RPC simulada
+node tests/e2e/pais.mjs             # navegador, avaliação dos pais (precisa de: npm i playwright && npx playwright install chromium)
 ```
 
 ## Premissas

@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta name="robots" content="noindex">
+<title>Avaliação de definições de rótulos</title>
+<style>
+  :root {
+    --fundo: #f6f7f9; --cartao: #ffffff; --texto: #1a1d23; --suave: #4a5161;
+    --borda: #c9ced8; --primaria: #1d4ed8; --primaria-escura: #1e3a8a;
+    --foco: #b45309; --erro: #b91c1c; --erro-fundo: #fef2f2; --ok: #166534;
+    --aviso-fundo: #fffbeb; --aviso-borda: #d97706;
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--fundo); color: var(--texto);
+         font: 16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans", sans-serif; }
+  [hidden] { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px;
+             overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+  a { color: var(--primaria); }
+  :focus-visible { outline: 3px solid var(--foco); outline-offset: 2px; }
+  .pular { position: absolute; left: -999px; top: 0; background: #fff; padding: 8px; z-index: 30; }
+  .pular:focus { left: 8px; }
+
+  .topo { position: sticky; top: 0; z-index: 10; background: var(--cartao);
+          border-bottom: 1px solid var(--borda); }
+  .topo-interno { max-width: 860px; margin: 0 auto; padding: 8px 12px;
+                  display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: center; }
+  .topo strong { font-weight: 650; }
+  .topo .acoes { margin-left: auto; display: flex; gap: 8px 12px; flex-wrap: wrap; align-items: center; }
+  .barra { flex-basis: 100%; height: 6px; background: #e5e7eb; border-radius: 3px; overflow: hidden; }
+  .barra > span { display: block; height: 100%; width: 0; background: var(--primaria); transition: width .2s; }
+  #status-salvar { font-size: .875rem; color: var(--suave); }
+  #status-salvar.erro { color: var(--erro); font-weight: 600; }
+  #status-salvar.ok { color: var(--ok); }
+
+  main { max-width: 860px; margin: 0 auto; padding: 12px 12px 48px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 10px;
+            padding: 16px; margin: 12px 0; }
+  h1 { font-size: 1.5rem; line-height: 1.25; margin: 0 0 8px; }
+  h2 { font-size: 1.15rem; margin: 0 0 8px; }
+  h3 { font-size: 1rem; margin: 12px 0 4px; }
+  .texto-longo { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+  button, .botao { font: inherit; border-radius: 8px; border: 1px solid var(--primaria);
+                   background: var(--primaria); color: #fff; padding: 10px 16px; min-height: 44px;
+                   cursor: pointer; }
+  button:hover { background: var(--primaria-escura); }
+  button.secundario { background: #fff; color: var(--primaria); }
+  button.secundario:hover { background: #eef2ff; }
+  button.link { background: none; border: 0; color: var(--primaria); padding: 4px; min-height: 0;
+                text-decoration: underline; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  #area-erro { max-width: 860px; margin: 8px auto 0; padding: 0 12px; }
+  #area-erro .caixa { background: var(--erro-fundo); border: 1px solid var(--erro); border-radius: 8px;
+                      padding: 8px 12px; font-size: .9rem; }
+  #area-erro summary { cursor: pointer; color: var(--erro); font-weight: 600; }
+  #area-erro pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #fff; border: 1px solid var(--borda);
+                   padding: 8px; font-size: .8rem; user-select: all; max-height: 240px; overflow: auto; }
+
+  .tcle { overflow-wrap: anywhere; }
+  .aviso-provisorio { background: var(--aviso-fundo); border-left: 4px solid var(--aviso-borda); padding: 8px; }
+
+  .nomes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  .nomes button { width: 100%; }
+
+  .contexto, .lado-a-lado { display: grid; gap: 12px; grid-template-columns: 1fr; margin-top: 8px; }
+  @media (min-width: 720px) { .contexto, .lado-a-lado { grid-template-columns: 1fr 1fr; } }
+  .contexto > div { border-left: 4px solid var(--borda); padding-left: 10px; }
+  .contexto h3 { margin-top: 0; }
+  .desc { border: 1px solid var(--borda); border-radius: 8px; padding: 10px 12px; background: #fff; min-width: 0; }
+  .desc h3 { margin: 0 0 6px; font-size: 1rem; }
+  .desc.original { border-top: 4px solid #b91c1c; }
+  .desc.expandida { border-top: 4px solid #1d4ed8; }
+  .desc p { margin: 0; }
+  .def-mensagens { margin-bottom: 10px; }
+  .sem-expandida { color: var(--erro); font-style: italic; }
+  .enunciado .criterio-nome { display: block; }
+  .desc-criterio { margin: 0 0 8px; color: var(--suave); overflow-wrap: anywhere; }
+  .escala.escala-criterio label.lado-original.marcado { background: #b91c1c; border-color: #b91c1c; }
+  .escala.escala-criterio label.lado-expandida.marcado { background: #1d4ed8; }
+  .escala.escala-criterio label.lado-neutro.marcado { background: #4b5563; border-color: #4b5563; }
+
+  .pergunta-mensagem { font-weight: 600; background: #eef2ff; border-radius: 8px; padding: 8px 12px; }
+  .lista-itens { list-style: none; margin: 0; padding: 0; }
+  .likert-item { border: 1px solid var(--borda); border-radius: 10px; padding: 12px; margin: 10px 0;
+                 background: #fff; min-width: 0; }
+  .likert-item.respondido { border-color: #93c5fd; background: #f8fbff; }
+  .likert-item.falhou { border-color: var(--erro); }
+  .likert-item:focus-within { box-shadow: 0 0 0 3px #fde68a; }
+  .likert-item .enunciado { margin: 0 0 8px; font-weight: 600; }
+  .likert-item .mensagem { margin: 0 0 10px; white-space: pre-wrap; overflow-wrap: anywhere;
+                           font-size: 1.05rem; padding: 8px 10px; background: var(--fundo); border-radius: 6px; }
+  .likert-item .num-msg { font-size: .8rem; color: var(--suave); margin: 0 0 4px; }
+  .escala { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .escala label { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+                  gap: 2px; border: 1px solid var(--borda); border-radius: 8px; padding: 6px 2px; min-height: 48px;
+                  cursor: pointer; text-align: center; background: #fff; }
+  .escala label:hover { border-color: var(--primaria); }
+  .escala input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; }
+  .escala .n { font-weight: 700; font-size: 1.1rem; line-height: 1.2; }
+  .escala .t { font-size: .72rem; line-height: 1.15; color: var(--suave); overflow-wrap: anywhere; hyphens: auto; }
+  .escala label.marcado { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+  .escala label.marcado .t { color: #fff; }
+  .escala label.com-foco { outline: 3px solid var(--foco); outline-offset: 1px; }
+  .estado-item { font-size: .85rem; color: var(--erro); margin-top: 6px; overflow-wrap: anywhere; }
+
+  .paginacao-msg { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 8px 0; }
+  .nav-rotulo { display: flex; justify-content: space-between; gap: 8px; margin: 16px 0; }
+  .nav-rotulo button { flex: 1 1 0; max-width: 220px; }
+  .dica { font-size: .875rem; color: var(--suave); }
+
+  dialog { border: 1px solid var(--borda); border-radius: 10px; padding: 20px; max-width: min(92vw, 420px); }
+  dialog::backdrop { background: rgba(0,0,0,.4); }
+  dialog .botoes { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; margin-top: 16px; }
+
+  .pendencias li { margin: 6px 0; }
+  .versao { max-width: 860px; margin: -36px auto 0; padding: 0 12px 8px; text-align: right;
+            font-size: .7rem; color: #5b6170; }
+  @media (max-width: 640px) {
+    .escala.escala-longa { grid-template-columns: 1fr; }
+    .escala.escala-longa label { flex-direction: row; justify-content: flex-start; gap: 10px;
+                                 padding: 8px 10px; min-height: 44px; text-align: left; }
+    .escala.escala-longa .n { min-width: 1.2em; text-align: center; }
+    .escala.escala-longa .t { font-size: .9rem !important; letter-spacing: 0 !important; }
+  }
+  @media (max-width: 480px) {
+    .escala { gap: 3px; }
+    .escala label { padding: 6px 0; }
+    .escala .t { font-size: .6rem; hyphens: manual; overflow-wrap: normal; word-break: normal; letter-spacing: -.01em; }
+    .likert-item { padding: 10px 8px; }
+    .cartao { padding: 14px 12px; }
+    .topo .acoes { margin-left: 0; font-size: .9rem; }
+  }
+  /* ---- específico da avaliação dos pais ---- */
+  .lado-a-lado .desc.esq { border-top: 4px solid #6d28d9; }
+  .lado-a-lado .desc.dir { border-top: 4px solid #0f766e; }
+  .escala.escala-criterio label.lado-esq.marcado { background: #6d28d9; border-color: #6d28d9; }
+  .escala.escala-criterio label.lado-dir.marcado { background: #0f766e; border-color: #0f766e; }
+  .escala.escala-criterio label.lado-neutro.marcado { background: #4b5563; border-color: #4b5563; }
+  .texto-contexto p { margin: 0 0 12px; }
+  .campo-aberto { margin: 14px 0; }
+  .campo-aberto label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .campo-aberto textarea { width: 100%; min-height: 96px; font: inherit; padding: 8px 10px;
+                           border: 1px solid var(--borda); border-radius: 8px; resize: vertical; }
+  .campo-aberto.falhou textarea { border-color: var(--erro); }
+  .desc p { overflow-wrap: anywhere; }
+</style>
+</head>
+<body>
+<a class="pular" href="#principal">Pular para o conteúdo</a>
+
+<header class="topo" id="topo" hidden>
+  <div class="topo-interno">
+    <span id="prog-rotulo"></span>
+    <span id="prog-geral"></span>
+    <span id="status-salvar" role="status" aria-live="polite"></span>
+    <span class="acoes">
+      <span id="nome-atual" class="dica"></span>
+      <button type="button" class="link" id="link-tcle">Ver TCLE com instruções</button>
+      <button type="button" class="link" id="link-contexto">Ver contexto da avaliação</button>
+      <button type="button" class="link" id="btn-trocar">Trocar de pessoa</button>
+    </span>
+    <div class="barra" aria-hidden="true"><span id="barra-progresso"></span></div>
+  </div>
+</header>
+
+<div id="area-erro" hidden>
+  <div class="caixa" role="alert">
+    <div id="erro-resumo"></div>
+    <details>
+      <summary>Detalhes técnicos (para enviar à equipe)</summary>
+      <pre id="erro-detalhe" tabindex="0"></pre>
+      <button type="button" class="secundario" id="btn-copiar-erro">Copiar detalhes</button>
+      <button type="button" class="link" id="btn-fechar-erro">Ocultar aviso</button>
+    </details>
+  </div>
+</div>
+
+<main id="principal" tabindex="-1">
+  <section id="tela-carregando" class="cartao"><p>Carregando…</p></section>
+
+  <section id="tela-tcle" class="cartao" hidden>
+    <div id="tcle-conteudo" class="tcle"><p>Carregando o termo…</p></div>
+    <p>
+      <button type="button" id="btn-concordo" disabled>Concordo com o TCLE e desejo prosseguir</button>
+      <button type="button" id="btn-voltar-tela" hidden>Voltar à avaliação</button>
+    </p>
+  </section>
+
+  <section id="tela-nomes" class="cartao" hidden aria-labelledby="titulo-nomes">
+    <h1 id="titulo-nomes" tabindex="-1">Quem é você?</h1>
+    <p class="dica">Escolha o seu nome para começar ou continuar de onde parou.</p>
+    <p id="nomes-aviso" class="estado-item" role="alert"></p>
+    <div id="lista-nomes" class="nomes"></div>
+  </section>
+
+  <section id="tela-contexto" class="cartao" hidden aria-labelledby="titulo-contexto">
+    <h1 id="titulo-contexto" tabindex="-1">Avaliação</h1>
+    <div id="texto-contexto" class="texto-contexto texto-longo"></div>
+    <p>
+      <button type="button" id="btn-comecar">Começar a avaliação</button>
+      <button type="button" id="btn-voltar-contexto" hidden>Voltar à avaliação</button>
+    </p>
+  </section>
+
+  <section id="tela-rotulo" hidden>
+    <article class="cartao cabecalho-rotulo" aria-labelledby="r-nome">
+      <p class="dica" id="r-posicao"></p>
+      <h1 id="r-nome" tabindex="-1"></h1>
+      <div class="lado-a-lado">
+        <div class="desc esq"><h2>Descrição da esquerda</h2><p id="r-esquerda" class="texto-longo"></p></div>
+        <div class="desc dir"><h2>Descrição da direita</h2><p id="r-direita" class="texto-longo"></p></div>
+      </div>
+    </article>
+
+    <section class="cartao" id="secao-criterios" aria-labelledby="titulo-criterios">
+      <h2 id="titulo-criterios">Comparação das descrições</h2>
+      <p class="dica" id="instrucao-criterios"></p>
+      <div id="criterios"></div>
+    </section>
+
+    <section class="cartao" aria-labelledby="titulo-abertas">
+      <h2 id="titulo-abertas">Comentários</h2>
+      <p class="dica" id="instrucao-abertas"></p>
+      <div id="abertas"></div>
+    </section>
+
+    <nav class="nav-rotulo" aria-label="Navegação entre rótulos">
+      <button type="button" class="secundario" id="btn-anterior">Anterior</button>
+      <button type="button" id="btn-proximo">Próximo</button>
+    </nav>
+  </section>
+
+  <section id="tela-final" class="cartao" hidden aria-labelledby="titulo-final">
+    <h1 id="titulo-final" tabindex="-1">Obrigado pela sua participação!</h1>
+    <p id="final-resumo"></p>
+    <p id="final-fila" class="estado-item"></p>
+    <div id="final-pendencias"></div>
+    <p><button type="button" class="secundario" id="btn-final-voltar">Voltar ao último rótulo</button></p>
+  </section>
+</main>
+
+<dialog id="dlg-faltam" aria-labelledby="dlg-faltam-texto">
+  <p id="dlg-faltam-texto"></p>
+  <div class="botoes">
+    <button type="button" class="secundario" id="dlg-ficar">Ficar e responder</button>
+    <button type="button" id="dlg-avancar">Avançar mesmo assim</button>
+  </div>
+</dialog>
+
+<div class="versao" id="versao" aria-label="Versão do site"></div>
+
+<script>
+'use strict';
+// A chave anon é pública por natureza; nunca coloque aqui a service role key nem a senha do banco.
+const SUPABASE_URL = 'https://qkmwgpssaxddqtmvgbpn.supabase.co';
+const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrbXdncHNzYXhkZHF0bXZnYnBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTc5MjAsImV4cCI6MjExMjA3MzkyMH0.nlzAf7H-XsVt7cocWzd9P6LVq8AFsPwzRe8L2Q46umk';
+const VERSAO = 'v2026-12-09-1';
+
+const TAMANHO_LOTE = 100;
+const TEMPO_LIMITE_MS = 20000;
+const MAX_TEXTO = 4000;
+
+// Textos usados só se o banco não mandar (o lugar de editar é a tabela public.pais_configuracao).
+const PADRAO = {
+  contexto: '',
+  instrucao_criterios: 'Para cada pergunta abaixo, escolha uma das opções de resposta.',
+  escala_1: 'A descrição da esquerda é muito superior', escala_2: 'A descrição da esquerda é superior',
+  escala_3: 'Ambas são equivalentes',
+  escala_4: 'A descrição da direita é superior', escala_5: 'A descrição da direita é muito superior',
+  instrucao_abertas: 'As perguntas abaixo são opcionais.',
+  pergunta_falta_esquerda: 'Você sentiu falta de algo na descrição da esquerda?',
+  pergunta_falta_direita: 'Você sentiu falta de algo na descrição da direita?',
+  pergunta_excesso_esquerda: 'Tem algo que não deveria estar na descrição da esquerda?',
+  pergunta_excesso_direita: 'Tem algo que não deveria estar na descrição da direita?',
+  pergunta_observacao: 'Alguma outra observação?',
+};
+const CAMPOS = ['falta_esquerda', 'falta_direita', 'excesso_esquerda', 'excesso_direita', 'observacao'];
+
+const LS = {
+  tcle: 'pais:tcle',
+  avaliador: 'pais:avaliador',
+  fila: id => 'pais:fila:' + id,
+  falhas: id => 'pais:falhas:' + id,
+};
+
+// ---------- DOM (todo conteúdo do banco entra como texto puro) ----------
+const $ = id => document.getElementById(id);
+function el(tag, attrs, ...filhos) {
+  const n = document.createElement(tag);
+  if (attrs) for (const [k, v] of Object.entries(attrs)) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k === 'class') n.className = v;
+    else if (k.startsWith('on')) n.addEventListener(k.slice(2), v);
+    else if (k in n && typeof v !== 'string') n[k] = v;
+    else n.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const f of filhos.flat()) {
+    if (f === null || f === undefined || f === false) continue;
+    n.append(f instanceof Node ? f : document.createTextNode(String(f)));
+  }
+  return n;
+}
+function texto(id, valor) { $(id).textContent = valor == null ? '' : String(valor); }
+function lsLer(chave, padrao) {
+  try { const v = localStorage.getItem(chave); return v == null ? padrao : JSON.parse(v); } catch { return padrao; }
+}
+function lsGravar(chave, valor) { try { localStorage.setItem(chave, JSON.stringify(valor)); return true; } catch { return false; } }
+function plural(n, um, varios) { return n + ' ' + (n === 1 ? um : varios); }
+
+// ---------- Supabase (só RPC) ----------
+async function rpc(funcao, corpo) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TEMPO_LIMITE_MS);
+  let resp;
+  try {
+    resp = await fetch(SUPABASE_URL.replace(/\/+$/, '') + '/rest/v1/rpc/' + funcao, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_ANON_KEY, 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY,
+                 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(corpo || {}), signal: ctrl.signal, cache: 'no-store',
+    });
+  } catch (e) {
+    clearTimeout(timer);
+    const tempo = e && e.name === 'AbortError';
+    return { ok: false, offline: true, funcao,
+             mensagem: tempo ? 'Tempo esgotado esperando o servidor.'
+                             : (navigator.onLine === false ? 'O aparelho está sem internet.'
+                                                            : 'Não foi possível falar com o servidor (sem conexão).'),
+             tecnico: String(e && e.message || e) };
+  }
+  clearTimeout(timer);
+  const bruto = await resp.text().catch(() => '');
+  let dados = null;
+  try { dados = bruto ? JSON.parse(bruto) : null; } catch { dados = null; }
+  if (!resp.ok) {
+    const msg = (dados && (dados.message || dados.error_description || dados.error)) || bruto || resp.statusText;
+    return { ok: false, offline: false, funcao, status: resp.status, mensagem: String(msg),
+             codigo: dados && dados.code, detalhes: dados && dados.details, dica: dados && dados.hint, bruto };
+  }
+  return { ok: true, dados };
+}
+function descreverErro(r) { return r.offline ? r.mensagem : 'Erro do servidor (HTTP ' + r.status + '): ' + r.mensagem; }
+function mostrarErro(r, contexto) {
+  const linhas = [
+    'quando: ' + new Date().toISOString(), 'versão: ' + VERSAO, 'função: ' + (r.funcao || '?'),
+    contexto ? 'contexto: ' + contexto : null,
+    r.offline ? 'tipo: sem conexão / requisição não chegou ao servidor' : 'HTTP: ' + r.status,
+    r.codigo ? 'código: ' + r.codigo : null, 'mensagem: ' + r.mensagem,
+    r.detalhes ? 'detalhes: ' + r.detalhes : null, r.dica ? 'dica: ' + r.dica : null,
+    r.tecnico ? 'técnico: ' + r.tecnico : null,
+    (!r.offline && r.bruto && !r.codigo) ? 'resposta: ' + r.bruto.slice(0, 2000) : null,
+  ].filter(Boolean);
+  texto('erro-resumo', descreverErro(r) + (contexto ? ' — ' + contexto : ''));
+  texto('erro-detalhe', linhas.join('\n'));
+  $('area-erro').hidden = false;
+}
+function esconderErro() { $('area-erro').hidden = true; }
+
+// ---------- Estado ----------
+const estado = {
+  avaliador: null, rotulos: [], criterios: [], config: { ...PADRAO },
+  respostas: new Map(),   // 'c:rotulo:criterio' -> -2..2 ; 't:rotulo:campo' -> texto
+  falhas: new Map(), indice: 0, telaAntes: null,
+};
+const chaveCrit = (rotuloId, criterioId) => 'c:' + rotuloId + ':' + criterioId;
+const chaveTexto = (rotuloId, campo) => 't:' + rotuloId + ':' + campo;
+const ehCriterio = chave => chave.startsWith('c:');
+const valorDoIndice = i => i - 2;
+const chavesDoRotulo = r => estado.criterios.map(c => chaveCrit(r.id, c.id));  // só os critérios contam como "respostas"
+const faltamNoRotulo = r => chavesDoRotulo(r).filter(k => !estado.respostas.has(k)).length;
+function totais() {
+  let total = 0, feitas = 0;
+  for (const r of estado.rotulos) { const ks = chavesDoRotulo(r); total += ks.length; feitas += ks.filter(k => estado.respostas.has(k)).length; }
+  return { total, feitas };
+}
+function algumaResposta() { return [...estado.respostas.keys()].some(k => !k.startsWith('t:') || estado.respostas.get(k) !== ''); }
+
+// ---------- Fila de envio (localStorage, por avaliador) ----------
+let enviando = false, enviarDeNovo = false, timerEnvio = null, timerRetentativa = null, espera = 2000;
+let ultimoProblema = null;
+const lerFila = () => estado.avaliador ? lsLer(LS.fila(estado.avaliador.id), {}) : {};
+const gravarFila = f => { if (estado.avaliador) lsGravar(LS.fila(estado.avaliador.id), f); };
+
+function registrarResposta(chave, valor, atraso) {
+  estado.respostas.set(chave, valor);
+  estado.falhas.delete(chave);
+  const fila = lerFila();
+  fila[chave] = { v: valor, t: Date.now() + Math.random() };
+  gravarFila(fila);
+  atualizarItem(chave);
+  atualizarTopo();
+  clearTimeout(timerEnvio);
+  timerEnvio = setTimeout(enviarFila, atraso || 400);
+}
+function montarCorpo(entradas) {
+  const p_criterios = [], p_abertas = [];
+  for (const [chave, e] of entradas) {
+    const [tipo, rotulo, resto] = chave.split(':');
+    if (tipo === 'c') p_criterios.push({ rotulo_id: Number(rotulo), criterio_id: Number(resto), resposta: e.v });
+    else p_abertas.push({ rotulo_id: Number(rotulo), campo: resto, texto: e.v });
+  }
+  return { p_avaliador: estado.avaliador.id, p_criterios, p_abertas };
+}
+function retirarDaFila(entradas) {
+  const fila = lerFila();
+  for (const [chave, e] of entradas) if (fila[chave] && fila[chave].t === e.t) delete fila[chave];
+  gravarFila(fila);
+}
+function marcarFalha(chave, e, r) {
+  const msg = descreverErro(r);
+  estado.falhas.set(chave, msg);
+  const falhas = lsLer(LS.falhas(estado.avaliador.id), []);
+  falhas.push({ chave, resposta: e.v, erro: msg, quando: new Date().toISOString() });
+  lsGravar(LS.falhas(estado.avaliador.id), falhas.slice(-200));
+  retirarDaFila([[chave, e]]);
+  atualizarItem(chave);
+}
+function agendarRetentativa() {
+  clearTimeout(timerRetentativa);
+  timerRetentativa = setTimeout(enviarFila, espera);
+  espera = Math.min(espera * 2, 60000);
+}
+const transitorio = r => r.offline || r.status >= 500 || r.status === 408 || r.status === 429;
+
+async function enviarFila() {
+  if (!estado.avaliador) return;
+  if (enviando) { enviarDeNovo = true; return; }
+  enviando = true;
+  const id = estado.avaliador.id;
+  try {
+    while (estado.avaliador && estado.avaliador.id === id) {
+      const entradas = Object.entries(lerFila()).slice(0, TAMANHO_LOTE);
+      if (!entradas.length) { espera = 2000; ultimoProblema = null; break; }
+      atualizarStatus('salvando');
+      const r = await rpc('pais_salvar', montarCorpo(entradas));
+      if (r.ok) { retirarDaFila(entradas); ultimoProblema = null; espera = 2000; continue; }
+      if (transitorio(r)) {
+        ultimoProblema = r.offline ? 'offline' : 'servidor';
+        if (!r.offline) mostrarErro(r, 'salvando respostas; nova tentativa automática');
+        agendarRetentativa(); break;
+      }
+      // 4xx: isola a resposta recusada e segue com as outras
+      if (entradas.length === 1) {
+        marcarFalha(entradas[0][0], entradas[0][1], r);
+        mostrarErro(r, 'resposta recusada pelo servidor; as demais seguem sendo salvas');
+        continue;
+      }
+      let parar = false;
+      for (const ent of entradas) {
+        const r1 = await rpc('pais_salvar', montarCorpo([ent]));
+        if (r1.ok) { retirarDaFila([ent]); continue; }
+        if (transitorio(r1)) {
+          ultimoProblema = r1.offline ? 'offline' : 'servidor';
+          if (!r1.offline) mostrarErro(r1, 'salvando respostas; nova tentativa automática');
+          agendarRetentativa(); parar = true; break;
+        }
+        marcarFalha(ent[0], ent[1], r1);
+        mostrarErro(r1, 'resposta recusada pelo servidor; as demais seguem sendo salvas');
+      }
+      if (parar) break;
+    }
+  } finally {
+    enviando = false;
+    atualizarStatus();
+    if (enviarDeNovo) { enviarDeNovo = false; enviarFila(); }
+  }
+}
+function atualizarStatus(modo) {
+  const s = $('status-salvar');
+  const pendentes = Object.keys(lerFila()).length, falhas = estado.falhas.size;
+  let msg, classe = '';
+  if (modo === 'salvando') msg = 'Salvando…';
+  else if (pendentes && ultimoProblema === 'offline')
+    { msg = 'Sem conexão: ' + plural(pendentes, 'resposta guardada', 'respostas guardadas') + ' neste aparelho; reenvio automático.'; classe = 'erro'; }
+  else if (pendentes && ultimoProblema === 'servidor')
+    { msg = 'Erro do servidor: ' + plural(pendentes, 'resposta aguardando', 'respostas aguardando') + '; nova tentativa automática.'; classe = 'erro'; }
+  else if (pendentes) msg = plural(pendentes, 'resposta aguardando envio', 'respostas aguardando envio');
+  else { msg = 'Tudo salvo ✓'; classe = 'ok'; }
+  if (falhas && modo !== 'salvando') { msg += ' ' + plural(falhas, 'resposta recusada', 'respostas recusadas') + ' pelo servidor (veja o aviso).'; classe = 'erro'; }
+  s.textContent = msg; s.className = classe;
+  if (!$('tela-final').hidden) atualizarFinal();
+}
+window.addEventListener('online', () => { espera = 2000; enviarFila(); });
+setInterval(() => { if (Object.keys(lerFila()).length && !enviando) enviarFila(); }, 30000);
+window.addEventListener('beforeunload', e => {
+  if (estado.avaliador && Object.keys(lerFila()).length) { e.preventDefault(); e.returnValue = ''; }
+});
+
+// ---------- Telas ----------
+const TELAS = ['tela-carregando', 'tela-tcle', 'tela-nomes', 'tela-contexto', 'tela-rotulo', 'tela-final'];
+function mostrarTela(id) {
+  for (const t of TELAS) $(t).hidden = t !== id;
+  $('topo').hidden = !(estado.avaliador && id !== 'tela-carregando' && id !== 'tela-nomes');
+}
+const telaAtual = () => TELAS.find(t => !$(t).hidden);
+function abrirDuranteAvaliacao(tela) {
+  estado.telaAntes = { tela: telaAtual(), rolagem: window.scrollY };
+  mostrarTela(tela);
+  window.scrollTo(0, 0);
+}
+function voltarDaConsulta(focoId) {
+  const ant = estado.telaAntes || { tela: 'tela-rotulo', rolagem: 0 };
+  mostrarTela(ant.tela);
+  window.scrollTo(0, ant.rolagem);
+  $(focoId).focus();
+}
+
+// TCLE
+let tcleCarregado = false;
+async function carregarTcle() {
+  if (tcleCarregado) return;
+  const destino = $('tcle-conteudo');
+  try {
+    const resp = await fetch('../conteudo/tcle_pais.html', { cache: 'no-cache' });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    // Arquivo estático do próprio repositório (não vem do banco).
+    const doc = new DOMParser().parseFromString(await resp.text(), 'text/html');
+    doc.querySelectorAll('script, iframe, object, embed').forEach(n => n.remove());
+    destino.replaceChildren(...[...doc.body.childNodes].map(n => document.importNode(n, true)));
+    tcleCarregado = true;
+    $('btn-concordo').disabled = false;
+  } catch (e) {
+    destino.replaceChildren(
+      el('p', { class: 'estado-item', role: 'alert' }, 'Não foi possível carregar o TCLE (' + e.message + ').'),
+      el('button', { type: 'button', class: 'secundario', onclick: () => carregarTcle() }, 'Tentar novamente'));
+  }
+}
+function abrirTcle(durante) {
+  $('btn-concordo').hidden = !!durante;
+  $('btn-voltar-tela').hidden = !durante;
+  if (durante) estado.telaAntes = { tela: telaAtual(), rolagem: window.scrollY };
+  mostrarTela('tela-tcle');
+  window.scrollTo(0, 0);
+  carregarTcle();
+}
+$('btn-concordo').addEventListener('click', () => {
+  lsGravar(LS.tcle, { aceito: true, quando: new Date().toISOString(), versao: VERSAO });
+  iniciarDepoisDoTcle();
+});
+$('link-tcle').addEventListener('click', () => abrirTcle(true));
+$('btn-voltar-tela').addEventListener('click', () => voltarDaConsulta('link-tcle'));
+
+// Contexto ("Avaliação")
+function mostrarContexto(durante) {
+  const paragrafos = String(estado.config.contexto || '').split(/\n\s*\n/).filter(Boolean);
+  $('texto-contexto').replaceChildren(...paragrafos.map(p => el('p', null, p)));
+  $('btn-comecar').hidden = !!durante;
+  $('btn-voltar-contexto').hidden = !durante;
+  if (durante) abrirDuranteAvaliacao('tela-contexto'); else { mostrarTela('tela-contexto'); window.scrollTo(0, 0); $('titulo-contexto').focus(); }
+}
+$('link-contexto').addEventListener('click', () => mostrarContexto(true));
+$('btn-voltar-contexto').addEventListener('click', () => voltarDaConsulta('link-contexto'));
+$('btn-comecar').addEventListener('click', () => irParaPrimeiroIncompleto());
+
+// Escolha do nome
+async function mostrarNomes(aviso) {
+  estado.avaliador = null;
+  mostrarTela('tela-nomes');
+  texto('nomes-aviso', aviso || '');
+  const lista = $('lista-nomes');
+  lista.replaceChildren(el('p', null, 'Carregando nomes…'));
+  const r = await rpc('pais_listar', {});
+  if (!r.ok) {
+    mostrarErro(r, 'carregando a lista de nomes');
+    lista.replaceChildren(el('button', { type: 'button', class: 'secundario', onclick: () => mostrarNomes() }, 'Tentar novamente'));
+    return;
+  }
+  esconderErro();
+  const nomes = Array.isArray(r.dados) ? r.dados : [];
+  if (!nomes.length) { lista.replaceChildren(el('p', null, 'Nenhum nome cadastrado ainda.')); return; }
+  lista.replaceChildren(...nomes.map(a => el('button', { type: 'button', class: 'secundario', onclick: () => entrar(a.id) }, a.nome)));
+  $('titulo-nomes').focus();
+}
+$('btn-trocar').addEventListener('click', () => {
+  enviarFila();
+  try { localStorage.removeItem(LS.avaliador); } catch {}
+  estado.rotulos = []; estado.criterios = []; estado.respostas.clear(); estado.falhas.clear();
+  esconderErro();
+  mostrarNomes();
+});
+
+// Entrar
+async function entrar(id) {
+  mostrarTela('tela-carregando');
+  const r = await rpc('pais_entrar', { p_avaliador: id });
+  if (!r.ok) {
+    mostrarErro(r, 'entrando');
+    $('tela-carregando').replaceChildren(
+      el('p', null, descreverErro(r)),
+      el('p', null,
+        el('button', { type: 'button', onclick: () => entrar(id) }, 'Tentar novamente'), ' ',
+        el('button', { type: 'button', class: 'secundario', onclick: () => { try { localStorage.removeItem(LS.avaliador); } catch {} mostrarNomes(); } }, 'Escolher outro nome')));
+    return;
+  }
+  if (!r.dados) {
+    try { localStorage.removeItem(LS.avaliador); } catch {}
+    mostrarNomes('Nome não encontrado ou inativo. Escolha novamente.');
+    return;
+  }
+  esconderErro();
+  const d = r.dados;
+  estado.avaliador = d.avaliador;
+  estado.config = { ...PADRAO, ...(d.config || {}) };
+  estado.criterios = d.criterios || [];
+  estado.rotulos = d.rotulos || [];
+  estado.respostas = new Map(); estado.falhas = new Map();
+  for (const q of d.respostas_criterio || []) estado.respostas.set(chaveCrit(q.rotulo_id, q.criterio_id), q.resposta);
+  for (const q of d.respostas_abertas || []) estado.respostas.set(chaveTexto(q.rotulo_id, q.campo), q.texto);
+  // o que ainda não foi enviado deste aparelho vale por cima (é mais novo)
+  const validas = new Set(estado.rotulos.flatMap(r2 => [...chavesDoRotulo(r2), ...CAMPOS.map(c => chaveTexto(r2.id, c))]));
+  const fila = lerFila();
+  for (const [k, e] of Object.entries(fila)) { if (validas.has(k)) estado.respostas.set(k, e.v); else delete fila[k]; }
+  gravarFila(fila);
+  lsGravar(LS.avaliador, d.avaliador.id);
+  texto('nome-atual', d.avaliador.nome);
+
+  if (!estado.rotulos.length) {
+    mostrarTela('tela-final');
+    texto('titulo-final', 'Nenhum rótulo disponível');
+    texto('final-resumo', 'Ainda não há rótulos para avaliar. Fale com a equipe da pesquisa.');
+    $('final-pendencias').replaceChildren(); $('btn-final-voltar').hidden = true;
+    atualizarTopo();
+    return;
+  }
+  texto('titulo-final', 'Obrigado pela sua participação!');
+  $('btn-final-voltar').hidden = false;
+  // primeira vez (nada respondido): página de contexto; depois, direto ao primeiro rótulo incompleto
+  if (!algumaResposta()) mostrarContexto(false); else irParaPrimeiroIncompleto();
+  atualizarTopo();
+  enviarFila();
+}
+function irParaPrimeiroIncompleto() {
+  const primeiro = estado.rotulos.findIndex(x => faltamNoRotulo(x) > 0);
+  if (primeiro === -1) irParaFinal(); else irParaRotulo(primeiro);
+}
+
+// Topo
+function atualizarTopo() {
+  const { total, feitas } = totais();
+  if (!$('tela-final').hidden) texto('prog-rotulo', 'Fim');
+  else texto('prog-rotulo', 'Rótulo ' + (estado.indice + 1) + ' de ' + estado.rotulos.length);
+  $('prog-rotulo').style.fontWeight = '650';
+  texto('prog-geral', feitas + ' de ' + total + ' respondidas');
+  $('barra-progresso').style.width = (total ? Math.round(100 * feitas / total) : 0) + '%';
+  atualizarStatus();
+}
+
+// Escala
+function criarLikert({ chave, rotulos, enunciadoId, descricaoId, filhosAntes }) {
+  const nome = 'q-' + chave.replace(/:/g, '-');
+  const atual = estado.respostas.get(chave);
+  const opcoes = [1, 2, 3, 4, 5].map((pos, i) => {
+    const v = valorDoIndice(i);
+    const input = el('input', { type: 'radio', name: nome, value: String(v) });
+    input.checked = atual === v;
+    input.addEventListener('change', () => { if (input.checked) registrarResposta(chave, v); });
+    input.addEventListener('focus', () => input.parentElement.classList.add('com-foco'));
+    input.addEventListener('blur', () => input.parentElement.classList.remove('com-foco'));
+    const lado = v < 0 ? 'lado-esq' : v > 0 ? 'lado-dir' : 'lado-neutro';
+    return el('label', { class: (atual === v ? 'marcado ' : '') + lado },
+      input, el('span', { class: 'n' }, String(pos)), ' ', el('span', { class: 't' }, rotulos[pos]));
+  });
+  const caixa = el('fieldset', { class: 'likert-item', 'data-chave': chave,
+                                 'aria-labelledby': enunciadoId, 'aria-describedby': descricaoId || null },
+    filhosAntes,
+    el('div', { class: 'escala escala-longa escala-criterio' }, opcoes),
+    el('div', { class: 'estado-item', 'aria-live': 'polite' }));
+  atualizarClasseItem(caixa, chave);
+  return caixa;
+}
+function atualizarClasseItem(caixa, chave) {
+  const v = estado.respostas.get(chave);
+  caixa.classList.toggle('respondido', v !== undefined);
+  caixa.classList.toggle('falhou', estado.falhas.has(chave));
+  caixa.querySelectorAll('label').forEach((l, i) => {
+    const marcado = v === valorDoIndice(i);
+    l.classList.toggle('marcado', marcado);
+    const inp = l.querySelector('input');
+    if (inp.checked !== marcado) inp.checked = marcado;
+  });
+  caixa.querySelector('.estado-item').textContent = estado.falhas.has(chave) ? 'Não salvo. ' + estado.falhas.get(chave) : '';
+}
+function atualizarItem(chave) {
+  const sel = CSS.escape(chave);
+  const caixa = document.querySelector('.likert-item[data-chave="' + sel + '"]');
+  if (caixa) atualizarClasseItem(caixa, chave);
+  const campo = document.querySelector('.campo-aberto[data-chave="' + sel + '"]');
+  if (campo) {
+    campo.classList.toggle('falhou', estado.falhas.has(chave));
+    campo.querySelector('.estado-item').textContent = estado.falhas.has(chave) ? 'Não salvo. ' + estado.falhas.get(chave) : '';
+  }
+}
+
+// Página do rótulo
+function irParaRotulo(i, focarChave) {
+  estado.indice = Math.max(0, Math.min(i, estado.rotulos.length - 1));
+  renderizarRotulo();
+  mostrarTela('tela-rotulo');
+  atualizarTopo();
+  window.scrollTo(0, 0);
+  if (focarChave) {
+    const alvo = document.querySelector('.likert-item[data-chave="' + CSS.escape(focarChave) + '"]');
+    if (alvo) { alvo.scrollIntoView({ block: 'center' }); focarItem(alvo); return; }
+  }
+  $('r-nome').focus({ preventScroll: true });
+}
+function renderizarRotulo() {
+  const r = estado.rotulos[estado.indice];
+  texto('r-posicao', 'Rótulo ' + (estado.indice + 1) + ' de ' + estado.rotulos.length);
+  texto('r-nome', r.nome);
+  texto('r-esquerda', r.esquerda);
+  texto('r-direita', r.direita);
+  texto('instrucao-criterios', (estado.config.instrucao_criterios || '') +
+        ' Teclado: as teclas 1 a 5 escolhem a opção correspondente.');
+  const escala = {};
+  for (let i = 1; i <= 5; i++) escala[i] = estado.config['escala_' + i] || ('Opção ' + i);
+  $('secao-criterios').hidden = estado.criterios.length === 0;
+  $('criterios').replaceChildren(...estado.criterios.map(c => {
+    const id = 'crit-' + r.id + '-' + c.id;
+    return criarLikert({
+      chave: chaveCrit(r.id, c.id), rotulos: escala, enunciadoId: id, descricaoId: id + '-d',
+      filhosAntes: [
+        el('p', { class: 'enunciado', id }, el('span', { class: 'criterio-nome' }, c.nome)),
+        el('p', { class: 'desc-criterio', id: id + '-d' }, c.descricao),
+      ],
+    });
+  }));
+  texto('instrucao-abertas', estado.config.instrucao_abertas);
+  $('abertas').replaceChildren(...CAMPOS.map(campo => {
+    const chave = chaveTexto(r.id, campo), idCampo = 'aberta-' + r.id + '-' + campo;
+    const area = el('textarea', { id: idCampo, rows: 4, maxlength: MAX_TEXTO, autocomplete: 'off' });
+    area.value = estado.respostas.get(chave) || '';
+    area.addEventListener('input', () => registrarResposta(chave, area.value, 1200));
+    area.addEventListener('blur', () => { if (lerFila()[chave]) { clearTimeout(timerEnvio); enviarFila(); } });
+    return el('div', { class: 'campo-aberto', 'data-chave': chave },
+      el('label', { for: idCampo }, estado.config['pergunta_' + campo] || campo),
+      area, el('div', { class: 'estado-item', 'aria-live': 'polite' }));
+  }));
+  $('btn-anterior').disabled = estado.indice === 0;
+  texto('btn-proximo', estado.indice === estado.rotulos.length - 1 ? 'Concluir' : 'Próximo');
+}
+function focarItem(caixa) {
+  const alvo = caixa.querySelector('input:checked') || caixa.querySelector('input');
+  if (alvo) alvo.focus();
+}
+const primeiraChaveFaltando = r => chavesDoRotulo(r).find(k => !estado.respostas.has(k));
+
+$('btn-anterior').addEventListener('click', () => { if (estado.indice > 0) irParaRotulo(estado.indice - 1); });
+$('btn-proximo').addEventListener('click', () => {
+  const faltam = faltamNoRotulo(estado.rotulos[estado.indice]);
+  if (faltam > 0) {
+    texto('dlg-faltam-texto', (faltam === 1 ? 'Falta 1 resposta' : 'Faltam ' + faltam + ' respostas') + ' neste rótulo. Avançar mesmo assim?');
+    $('dlg-faltam').showModal(); $('dlg-avancar').focus();
+    return;
+  }
+  avancar();
+});
+function avancar() { if (estado.indice < estado.rotulos.length - 1) irParaRotulo(estado.indice + 1); else irParaFinal(); }
+$('dlg-avancar').addEventListener('click', () => { $('dlg-faltam').close(); avancar(); });
+$('dlg-ficar').addEventListener('click', () => {
+  $('dlg-faltam').close();
+  const k = primeiraChaveFaltando(estado.rotulos[estado.indice]);
+  const alvo = k && document.querySelector('.likert-item[data-chave="' + CSS.escape(k) + '"]');
+  if (alvo) { alvo.scrollIntoView({ block: 'center' }); focarItem(alvo); }
+});
+
+// Página final
+function irParaFinal() {
+  mostrarTela('tela-final'); atualizarTopo(); atualizarFinal();
+  window.scrollTo(0, 0); $('titulo-final').focus();
+}
+function atualizarFinal() {
+  const { total, feitas } = totais();
+  const pend = estado.rotulos.map((r, i) => ({ r, i, faltam: faltamNoRotulo(r) })).filter(x => x.faltam > 0);
+  texto('final-resumo', pend.length
+    ? 'Você respondeu ' + feitas + ' de ' + total + ' itens de comparação. Ficaram sem resposta:'
+    : 'Você respondeu todos os ' + total + ' itens de comparação.');
+  $('final-pendencias').replaceChildren(pend.length ? el('ul', { class: 'pendencias' }, pend.map(x =>
+    el('li', null, x.r.nome + ' — ' + plural(x.faltam, 'resposta faltando', 'respostas faltando') + ' ',
+      el('button', { type: 'button', class: 'secundario', onclick: () => irParaRotulo(x.i, primeiraChaveFaltando(x.r)) }, 'Ir para este rótulo')))) : '');
+  const pendentes = Object.keys(lerFila()).length;
+  texto('final-fila', pendentes
+    ? 'Atenção: ' + plural(pendentes, 'resposta ainda não foi enviada', 'respostas ainda não foram enviadas') +
+      ' ao servidor. Mantenha esta página aberta até aparecer “Tudo salvo”.'
+    : (estado.falhas.size ? plural(estado.falhas.size, 'resposta foi recusada', 'respostas foram recusadas') + ' pelo servidor; veja o aviso no topo.' : ''));
+}
+$('btn-final-voltar').addEventListener('click', () => irParaRotulo(estado.rotulos.length - 1));
+
+// Teclado: 1 a 5 responde o item em foco (não interfere nos campos de texto)
+document.addEventListener('keydown', e => {
+  if (e.altKey || e.ctrlKey || e.metaKey || !/^[1-5]$/.test(e.key) || $('dlg-faltam').open) return;
+  const ativo = document.activeElement;
+  const caixa = ativo && ativo.closest && ativo.closest('.likert-item');
+  if (!caixa) return;
+  e.preventDefault();
+  const idx = Number(e.key) - 1;
+  caixa.querySelectorAll('input[type=radio]')[idx].checked = true;
+  registrarResposta(caixa.dataset.chave, valorDoIndice(idx));
+  const todos = [...document.querySelectorAll('#tela-rotulo .likert-item')];
+  const prox = todos[todos.indexOf(caixa) + 1];
+  if (prox) { focarItem(prox); prox.scrollIntoView({ block: 'nearest' }); }
+  else $('abertas').querySelector('textarea').focus();
+});
+
+// Erros
+$('btn-copiar-erro').addEventListener('click', async () => {
+  const t = $('erro-detalhe').textContent;
+  try { await navigator.clipboard.writeText(t); texto('btn-copiar-erro', 'Copiado ✓'); }
+  catch {
+    const sel = window.getSelection(); const rg = document.createRange();
+    rg.selectNodeContents($('erro-detalhe')); sel.removeAllRanges(); sel.addRange(rg);
+    texto('btn-copiar-erro', 'Selecionado: use Ctrl+C');
+  }
+  setTimeout(() => texto('btn-copiar-erro', 'Copiar detalhes'), 2500);
+});
+$('btn-fechar-erro').addEventListener('click', esconderErro);
+
+// Início
+function iniciarDepoisDoTcle() {
+  const salvo = lsLer(LS.avaliador, null);
+  if (salvo) entrar(salvo); else mostrarNomes();
+}
+function iniciar() {
+  texto('versao', VERSAO);
+  const tcle = lsLer(LS.tcle, null);
+  if (tcle && tcle.aceito) iniciarDepoisDoTcle(); else abrirTcle(false);
+}
+iniciar();
+</script>
+</body>
+</html>
