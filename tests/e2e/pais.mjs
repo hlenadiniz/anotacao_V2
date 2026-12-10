@@ -118,7 +118,7 @@ teste('TCLE, nomes Pai/Mãe 1 a 5, página Avaliação e página do rótulo na o
   const b = criarBackend();
   const { page, erros } = await novaPagina(nav, b);
   await page.goto(ORIGEM + '/pais/');
-  await page.getByText('Questionário 3 - Avaliação da qualidade da descrição de rótulos da taxonomia').waitFor();
+  await page.getByText('Avaliação da qualidade da descrição de rótulos da taxonomia').waitFor();
   await page.getByText('Você está sendo convidado(a)').waitFor();
   await page.getByText('Esta avaliação é direcionada para pais de crianças e adolescentes de até 13 anos. Todo o contexto aqui deve ser avaliado considerando este público acessando a plataforma Twitch.').waitFor();
   assert.equal(await page.getByText('TEXTO PROVISÓRIO').count(), 0);
