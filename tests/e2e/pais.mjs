@@ -16,9 +16,9 @@ const API = 'https://projeto-teste.supabase.co';
 const CAMPOS = ['falta_esquerda', 'falta_direita', 'excesso_esquerda', 'excesso_direita', 'observacao'];
 
 function criarBackend() {
-  const TITULOS = ['Combina com a plataforma', 'Vai direto ao ponto', 'Deixa claro o limite',
+  const TITULOS = ['Combina com a plataforma', 'Vai direto ao ponto', 'Vai direto ao ponto', 'Deixa claro o limite', 'Deixa claro o limite',
     'Cobre diferentes situações', 'Mantém o sentido', 'Fácil de usar'];
-  const criterios = TITULOS.map((nome, i) => ({ id: i + 1, nome, descricao: i === 1 ? 'Afirmação A.\nAfirmação B.' : `A descrição ${i + 1}.` }));
+  const criterios = TITULOS.map((nome, i) => ({ id: i + 1, nome, descricao: `Afirmação ${i + 1}.` }));
   // lados fixos por pessoa e rótulo (o servidor real sorteia; aqui basta ser fixo)
   const ladoOriginalEsq = (a, r) => (a + r) % 2 === 0;
   const textos = { 1: ['ORIG-1', 'EXPA-1'], 2: ['ORIG-2', 'EXPA-2'], 3: ['<img src=x onerror="window.__xss=1"> <b>negrito?</b> & "aspas"', 'EXPA-3 ' + 'longo '.repeat(200)] };
@@ -120,6 +120,7 @@ teste('TCLE, nomes Pai/Mãe 1 a 5, página Avaliação e página do rótulo na o
   await page.goto(ORIGEM + '/pais/');
   await page.getByText('Questionário 3 - Avaliação da qualidade da descrição de rótulos da taxonomia').waitFor();
   await page.getByText('Você está sendo convidado(a)').waitFor();
+  await page.getByText('Esta avaliação é direcionada para pais de crianças e adolescentes de até 13 anos. Todo o contexto aqui deve ser avaliado considerando este público acessando a plataforma Twitch.').waitFor();
   assert.equal(await page.getByText('TEXTO PROVISÓRIO').count(), 0);
   assert.match(await page.locator('#versao').textContent(), /^v\d{4}-\d{2}-\d{2}-\d+$/);
   assert.ok(await page.getByRole('button', { name: 'Concordo com o TCLE e desejo prosseguir' }).isVisible());
@@ -135,7 +136,7 @@ teste('TCLE, nomes Pai/Mãe 1 a 5, página Avaliação e página do rótulo na o
   await page.getByRole('button', { name: 'Começar a avaliação' }).click();
   await page.locator('#r-nome', { hasText: 'APOLOGIA' }).waitFor();
   assert.equal(await page.locator('#prog-rotulo').textContent(), 'Rótulo 1 de 3');
-  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 18 respondidas');
+  assert.equal(await page.locator('#prog-geral').textContent(), '0 de 24 respondidas');
   // pai 1, rótulo 1: (1+1)%2==0 => original à esquerda
   assert.equal(await page.locator('#r-esquerda').textContent(), 'ORIG-1');
   assert.equal(await page.locator('#r-direita').textContent(), 'EXPA-1');
@@ -158,13 +159,14 @@ teste('TCLE, nomes Pai/Mãe 1 a 5, página Avaliação e página do rótulo na o
   const y = async s => (await page.locator(s).boundingBox()).y;
   assert.ok(await y('.cabecalho-rotulo') < await y('#secao-criterios') && await y('#secao-criterios') < await y('#abertas'));
   // 6 critérios com os 5 textos de Kênia; 5 campos abertos opcionais
-  assert.equal(await page.locator('#criterios .likert-item').count(), 6);
+  assert.equal(await page.locator('#criterios .likert-item').count(), 8);
   const nomesCrit = await page.locator('#criterios .criterio-nome').allTextContents();
   assert.deepEqual(nomesCrit, TITULOS_ESPERADOS);
-  assert.equal(await item(page, 'c:1:2').locator('.desc-criterio').innerText(), 'Afirmação A.\nAfirmação B.', 'duas afirmações no mesmo item');
+  assert.equal(await item(page, 'c:1:3').locator('.enunciado').innerText(), 'Afirmação 3.', 'cada afirmação tem a sua escala');
+  assert.equal(await page.locator('#criterios .grupo-criterio').count(), 6, 'seis títulos agrupando as afirmações');
   const ops = (await item(page, 'c:1:1').locator('label').allTextContents()).map(x => x.replace(/\s+/g, ' ').trim());
-  assert.deepEqual(ops, ['1 A descrição da esquerda é muito superior', '2 A descrição da esquerda é superior', '3 Ambas são equivalentes',
-    '4 A descrição da direita é superior', '5 A descrição da direita é muito superior']);
+  assert.deepEqual(ops, ['A descrição da esquerda é muito superior', 'A descrição da esquerda é superior', 'Ambas são equivalentes',
+    'A descrição da direita é superior', 'A descrição da direita é muito superior']);
   const perguntas = await page.locator('#abertas label').allTextContents();
   assert.deepEqual(perguntas, ['Você sentiu falta de algo na descrição da esquerda?', 'Você sentiu falta de algo na descrição da direita?',
     'Tem algo que não deveria estar na descrição da esquerda?', 'Tem algo que não deveria estar na descrição da direita?', 'Alguma outra observação?']);
@@ -173,16 +175,29 @@ teste('TCLE, nomes Pai/Mãe 1 a 5, página Avaliação e página do rótulo na o
   assert.deepEqual(erros, []);
 });
 
+teste('o TCLE é sempre a primeira página, mesmo para quem já concordou antes; opções sem números', async nav => {
+  const b = criarBackend();
+  const { page } = await novaPagina(nav, b);
+  await entrarComo(page, 1);
+  await page.reload();
+  await page.getByRole('button', { name: 'Concordo com o TCLE e desejo prosseguir' }).waitFor();
+  assert.equal(await page.locator('#tela-rotulo').isVisible(), false);
+  await concordar(page);
+  await page.getByRole('button', { name: 'Começar a avaliação' }).click();   // já tinha nome salvo: segue sem pedir o nome
+  await page.locator('#r-nome').waitFor();
+  assert.equal(await page.locator('#criterios .escala .n').count(), 0, 'botões sem número');
+});
+
 teste('só teclado: teclas 1 a 5, tradução −2..+2, texto aberto salvo e retomada no primeiro rótulo incompleto', async nav => {
   const b = criarBackend();
   const { page, ctx, erros } = await novaPagina(nav, b);
   await entrarComo(page, 1);
   await item(page, 'c:1:1').locator('input').first().focus();
-  for (const k of ['1', '2', '3', '4', '5', '5']) await page.keyboard.press(k);   // 6 itens, avança sozinho
+  for (const k of ['1', '2', '3', '4', '5', '5', '3', '1']) await page.keyboard.press(k);   // 8 afirmações, avança sozinho
   await statusSalvo(page);
   assert.equal(await page.evaluate(() => document.activeElement.tagName), 'TEXTAREA', 'após o último critério o foco vai aos comentários');
-  assert.deepEqual([1, 2, 3, 4, 5, 6].map(c => b.criterio.get(`1:1:${c}`)), [-2, -1, 0, 1, 2, 2]);
-  assert.equal(await page.locator('#prog-geral').textContent(), '6 de 18 respondidas');
+  assert.deepEqual([1, 2, 3, 4, 5, 6, 7, 8].map(c => b.criterio.get(`1:1:${c}`)), [-2, -1, 0, 1, 2, 2, 0, -2]);
+  assert.equal(await page.locator('#prog-geral').textContent(), '8 de 24 respondidas');
   await page.locator('#abertas textarea').nth(0).fill('Faltou falar de   bebidas  ');
   await page.locator('#abertas textarea').nth(4).fill('Sem observações 😀 <b>x</b>');
   await statusSalvo(page);
@@ -194,7 +209,7 @@ teste('só teclado: teclas 1 a 5, tradução −2..+2, texto aberto salvo e reto
   const p2 = (await novaPagina(nav, b, { contexto: ctx2 })).page;
   await entrarComo(p2, 1, { comecar: false });
   await p2.locator('#r-nome', { hasText: 'EROTIZAÇÃO' }).waitFor();
-  assert.equal(await p2.locator('#prog-geral').textContent(), '6 de 18 respondidas');
+  assert.equal(await p2.locator('#prog-geral').textContent(), '8 de 24 respondidas');
   await p2.getByRole('button', { name: 'Anterior' }).click();
   assert.ok(await item(p2, 'c:1:2').locator('label.marcado').count() === 1, 'resposta marcada ao voltar');
   assert.equal(await p2.locator('#abertas textarea').nth(0).inputValue(), 'Faltou falar de   bebidas');
@@ -207,17 +222,17 @@ teste('Próximo avisa das faltas e deixa seguir; página final lista pendências
   const { page } = await novaPagina(nav, b);
   await entrarComo(page, 2);
   await page.getByRole('button', { name: 'Próximo' }).click();
-  assert.equal(await page.locator('#dlg-faltam-texto').textContent(), 'Faltam 6 respostas neste rótulo. Avançar mesmo assim?');
+  assert.equal(await page.locator('#dlg-faltam-texto').textContent(), 'Faltam 8 respostas neste rótulo. Avançar mesmo assim?');
   await page.getByRole('button', { name: 'Ficar e responder' }).click();
   assert.equal(await page.evaluate(() => document.activeElement.closest('.likert-item').dataset.chave), 'c:1:1');
   await item(page, 'c:1:1').locator('label').nth(2).click();
   await page.getByRole('button', { name: 'Próximo' }).click();
-  assert.match(await page.locator('#dlg-faltam-texto').textContent(), /^Faltam 5 respostas/);
+  assert.match(await page.locator('#dlg-faltam-texto').textContent(), /^Faltam 7 respostas/);
   await page.getByRole('button', { name: 'Avançar mesmo assim' }).click();
   await page.getByRole('button', { name: 'Próximo' }).click(); await page.getByRole('button', { name: 'Avançar mesmo assim' }).click();
   await page.getByRole('button', { name: 'Concluir' }).click(); await page.getByRole('button', { name: 'Avançar mesmo assim' }).click();
   await page.getByRole('heading', { name: 'Obrigado pela sua participação!' }).waitFor();
-  assert.match(await page.locator('#final-resumo').textContent(), /1 de 18 itens de comparação/);
+  assert.match(await page.locator('#final-resumo').textContent(), /1 de 24 itens de comparação/);
   assert.equal(await page.locator('#final-pendencias li').count(), 3);
   await page.locator('#final-pendencias li').nth(1).getByRole('button').click();
   await page.locator('#r-nome', { hasText: 'EROTIZAÇÃO' }).waitFor();
@@ -236,7 +251,7 @@ teste('TCLE e contexto reabrem durante a avaliação sem perder o progresso', as
   await page.getByText('Considere o contexto da plataforma Twitch').waitFor();
   await page.getByRole('button', { name: 'Voltar à avaliação' }).click();
   assert.equal(await item(page, 'c:1:1').locator('label.marcado').count(), 1);
-  assert.equal(await page.locator('#prog-geral').textContent(), '1 de 18 respondidas');
+  assert.equal(await page.locator('#prog-geral').textContent(), '1 de 24 respondidas');
 });
 
 teste('sem conexão guarda no aparelho e reenvia; erro 4xx não trava a fila e mostra o erro real', async nav => {

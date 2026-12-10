@@ -149,7 +149,8 @@
                            border: 1px solid var(--borda); border-radius: 8px; resize: vertical; }
   .campo-aberto.falhou textarea { border-color: var(--erro); }
   .desc p { overflow-wrap: anywhere; }
-  .desc-criterio { white-space: pre-line; }
+  .grupo-criterio { margin: 18px 0 2px; font-size: 1.05rem; }
+  #criterios > .grupo-criterio:first-child { margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -261,7 +262,7 @@
 // A chave anon é pública por natureza; nunca coloque aqui a service role key nem a senha do banco.
 const SUPABASE_URL = 'https://qkmwgpssaxddqtmvgbpn.supabase.co';
 const SUPABASE_ANON_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InFrbXdncHNzYXhkZHF0bXZnYnBuIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0OTc5MjAsImV4cCI6MjExMjA3MzkyMH0.nlzAf7H-XsVt7cocWzd9P6LVq8AFsPwzRe8L2Q46umk';
-const VERSAO = 'v2026-12-09-1';
+const VERSAO = 'v2026-12-10-1';
 
 const TAMANHO_LOTE = 100;
 const TEMPO_LIMITE_MS = 20000;
@@ -665,7 +666,7 @@ function criarLikert({ chave, rotulos, enunciadoId, descricaoId, filhosAntes }) 
     input.addEventListener('blur', () => input.parentElement.classList.remove('com-foco'));
     const lado = v < 0 ? 'lado-esq' : v > 0 ? 'lado-dir' : 'lado-neutro';
     return el('label', { class: (atual === v ? 'marcado ' : '') + lado },
-      input, el('span', { class: 'n' }, String(pos)), ' ', el('span', { class: 't' }, rotulos[pos]));
+      input, el('span', { class: 't' }, rotulos[pos]));
   });
   const caixa = el('fieldset', { class: 'likert-item', 'data-chave': chave,
                                  'aria-labelledby': enunciadoId, 'aria-describedby': descricaoId || null },
@@ -722,16 +723,17 @@ function renderizarRotulo() {
   const escala = {};
   for (let i = 1; i <= 5; i++) escala[i] = estado.config['escala_' + i] || ('Opção ' + i);
   $('secao-criterios').hidden = estado.criterios.length === 0;
-  $('criterios').replaceChildren(...estado.criterios.map(c => {
+  const blocos = [];
+  let tituloAnterior = null;
+  for (const c of estado.criterios) {
+    if (c.nome !== tituloAnterior) { blocos.push(el('h3', { class: 'criterio-nome grupo-criterio' }, c.nome)); tituloAnterior = c.nome; }
     const id = 'crit-' + r.id + '-' + c.id;
-    return criarLikert({
-      chave: chaveCrit(r.id, c.id), rotulos: escala, enunciadoId: id, descricaoId: id + '-d',
-      filhosAntes: [
-        el('p', { class: 'enunciado', id }, el('span', { class: 'criterio-nome' }, c.nome)),
-        el('p', { class: 'desc-criterio', id: id + '-d' }, c.descricao),
-      ],
-    });
-  }));
+    blocos.push(criarLikert({
+      chave: chaveCrit(r.id, c.id), rotulos: escala, enunciadoId: id,
+      filhosAntes: [el('p', { class: 'enunciado', id }, c.descricao)],
+    }));
+  }
+  $('criterios').replaceChildren(...blocos);
   texto('instrucao-abertas', estado.config.instrucao_abertas);
   $('abertas').replaceChildren(...CAMPOS.map(campo => {
     const chave = chaveTexto(r.id, campo), idCampo = 'aberta-' + r.id + '-' + campo;
@@ -829,8 +831,7 @@ function iniciarDepoisDoTcle() {
 }
 function iniciar() {
   texto('versao', VERSAO);
-  const tcle = lsLer(LS.tcle, null);
-  if (tcle && tcle.aceito) iniciarDepoisDoTcle(); else abrirTcle(false);
+  abrirTcle(false);   // o TCLE é sempre a primeira página, mesmo para quem já concordou antes
 }
 iniciar();
 </script>
