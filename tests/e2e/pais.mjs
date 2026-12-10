@@ -116,8 +116,9 @@ teste('TCLE, nomes Pai/Mãe 1 a 5, página Avaliação e página do rótulo na o
   const b = criarBackend();
   const { page, erros } = await novaPagina(nav, b);
   await page.goto(ORIGEM + '/pais/');
-  await page.getByText('TEXTO PROVISÓRIO').first().waitFor();
-  await page.getByText('Pai/Mãe” seguido de um número').waitFor();
+  await page.getByText('Questionário 3 - Avaliação da qualidade da descrição de rótulos da taxonomia').waitFor();
+  await page.getByText('Você está sendo convidado(a)').waitFor();
+  assert.equal(await page.getByText('TEXTO PROVISÓRIO').count(), 0);
   assert.match(await page.locator('#versao').textContent(), /^v\d{4}-\d{2}-\d{2}-\d+$/);
   assert.ok(await page.getByRole('button', { name: 'Concordo com o TCLE e desejo prosseguir' }).isVisible());
   await concordar(page);
@@ -225,7 +226,7 @@ teste('TCLE e contexto reabrem durante a avaliação sem perder o progresso', as
   await entrarComo(page, 3);
   await item(page, 'c:1:1').locator('label').nth(0).click();
   await page.getByRole('button', { name: 'Ver TCLE com instruções' }).click();
-  await page.getByText('Termo de Consentimento Livre e Esclarecido').waitFor();
+  await page.getByRole('heading', { name: 'TERMO DE CONSENTIMENTO LIVRE E ESCLARECIDO (TCLE)' }).waitFor();
   await page.getByRole('button', { name: 'Voltar à avaliação' }).click();
   assert.equal(await item(page, 'c:1:1').locator('label.marcado').count(), 1);
   await page.getByRole('button', { name: 'Ver contexto da avaliação' }).click();

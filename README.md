@@ -21,7 +21,7 @@ Site em que pessoas validam **descrições de rótulos de classificação** e **
 | `index.html` | o site (edite só `SUPABASE_URL`, `SUPABASE_ANON_KEY` e `VERSAO`) |
 | `conteudo/tcle.html` | texto do TCLE (**provisório**: troque pelo aprovado) |
 | `pais/index.html` | segunda avaliação, em `…/pais/`: 5 pais/mães comparam duas descrições de cada rótulo (esquerda x direita, sorteadas), sem mensagens |
-| `conteudo/tcle_pais.html` | TCLE da avaliação dos pais (**provisório**) |
+| `conteudo/tcle_pais.html` | TCLE da avaliação dos pais (Questionário 3, texto completo da equipe) |
 | `scripts/importar.py` | gera o SQL de carga a partir dos CSVs |
 | `data/rotulos.csv` | rótulos de exemplo, com descrição original e expandida (**fictícios**) |
 | `data/mensagens.exemplo.csv` | 16 linhas fictícias (15 mensagens e 1 repetição) para teste |
